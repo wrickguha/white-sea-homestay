@@ -88,15 +88,22 @@
 
 /* Lenis Scroll Smoothness Configuration */
 html {
-  scroll-behavior: initial !important;
+  scroll-behavior: auto;
 }
 
-html.lenis, html.lenis body {
-  height: auto !important;
+html.lenis,
+html.lenis body {
+  height: auto;
+  overflow: auto;
 }
 
 .lenis.lenis-smooth {
-  scroll-behavior: auto !important;
+  scroll-behavior: auto;
+}
+
+/* Ensure body allows scrolling */
+body {
+  overflow-y: scroll;
 }
 
 .lenis.lenis-smooth [data-lenis-prevent] {

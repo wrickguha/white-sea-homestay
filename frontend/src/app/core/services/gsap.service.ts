@@ -29,7 +29,7 @@ export class GsapService {
    */
   private initLenis() {
     this.lenis = new Lenis({
-      autoRaf: true, // Enable Lenis built-in animation frame loop
+      autoRaf: false, // Disable Lenis built-in RAF, we'll use GSAP's ticker
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // smooth exponential out
       orientation: 'vertical',
@@ -40,9 +40,25 @@ export class GsapService {
       infinite: false,
     });
 
+    // Add Lenis classes to html element for proper styling
+    const htmlElement = document.documentElement;
+    htmlElement.classList.add('lenis', 'lenis-smooth');
+
+    // Connect Lenis to GSAP's ticker for synchronized updates
+    this.gsapInstance.ticker.add((time) => {
+      if (this.lenis) {
+        this.lenis.raf(time * 1000); // Lenis expects time in milliseconds
+      }
+    });
+
     // Update ScrollTrigger on scroll
     this.lenis.on('scroll', () => {
       this.scrollTriggerInstance.update();
+    });
+
+    // Refresh ScrollTrigger when window resizes
+    window.addEventListener('resize', () => {
+      this.scrollTriggerInstance.refresh();
     });
   }
 
@@ -123,5 +139,15 @@ export class GsapService {
         }
       );
     });
+  }
+
+  /**
+   * Cleanup method to destroy Lenis and remove event listeners.
+   */
+  destroy() {
+    if (this.lenis) {
+      this.lenis.destroy();
+      this.lenis = null;
+    }
   }
 }
