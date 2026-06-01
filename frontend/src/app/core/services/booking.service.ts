@@ -31,7 +31,7 @@ export interface BookingDetails {
   providedIn: 'root'
 })
 export class BookingService {
-  private apiUrl = 'http://localhost:3000/api';
+  private apiUrl = '/api';
 
   // Booking signals for managing wizard state
   checkIn = signal<string>('');
