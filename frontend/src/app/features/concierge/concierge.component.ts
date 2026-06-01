@@ -1,6 +1,7 @@
 import { Component, OnInit, ElementRef, ViewChild, AfterViewChecked, PLATFORM_ID, Inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterModule } from '@angular/router';
 import { GsapService } from '../../core/services/gsap.service';
 
 interface Message {
@@ -12,7 +13,7 @@ interface Message {
 @Component({
   selector: 'app-concierge',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './concierge.component.html',
   styles: [`
     .chat-bubble {
@@ -138,7 +139,7 @@ export class ConciergeComponent implements OnInit, AfterViewChecked {
     }
     
     if (q.includes('room') || q.includes('stay') || q.includes('suite') || q.includes('attic') || q.includes('price') || q.includes('cost')) {
-      return "We offer three room categories: the luxurious Pine View Suite (₹6,500/night with fireplace & private deck), the cozy Misty Attic Room (₹5,500/night with glass stargazing ceiling), and the spacious Forest Canopy Cottage (₹9,500/night, ideal for families). You can book them instantly on our /book page!";
+      return "We offer three room categories: the luxurious Pine View Suite (₹6,500/night with fireplace & private deck), the cozy Misty Attic Room (₹5,500/night with glass stargazing ceiling), and the spacious Forest Canopy Cottage (₹9,500/night, ideal for families). You can book them instantly on our homepage booking section!";
     }
 
     if (q.includes('attraction') || q.includes('places') || q.includes('visit') || q.includes('see') || q.includes('explore') || q.includes('viewpoint')) {

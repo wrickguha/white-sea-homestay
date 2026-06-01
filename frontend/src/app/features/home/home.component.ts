@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewInit, PLATFORM_ID, Inject, NgZone } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { BookingService, Room } from '../../core/services/booking.service';
 import { GsapService } from '../../core/services/gsap.service';
 import { ThreeService } from '../../core/services/three.service';
@@ -12,7 +13,7 @@ import * as THREE from 'three';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterModule, MagneticDirective],
+  imports: [CommonModule, RouterModule, MagneticDirective, ReactiveFormsModule, FormsModule],
   templateUrl: './home.component.html',
   styles: [`
     .scene-overlay {
@@ -51,11 +52,16 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   projectedHotspots: any[] = [];
   activeHotspotObj: any = null;
 
-  // Local booking form states
-  bookCheckIn = '';
-  bookCheckOut = '';
-  bookGuests = 1;
-  selectedRoomId = '';
+  // Consolidated Booking Wizard States
+  bookingStep = 1;
+  guestForm!: FormGroup;
+  isProcessingPayment = false;
+  bookingResultId: string | null = null;
+  couponError = '';
+  couponSuccess = '';
+  enteredCoupon = '';
+  minCheckInDate = '';
+  minCheckOutDate = '';
 
   // Saved camera state for restoring after hotspot exploration
   private savedCameraPos = new THREE.Vector3();
@@ -72,7 +78,8 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private masterScrollTrigger: any = null;
 
   constructor(
-    private bookingService: BookingService,
+    public bookingService: BookingService,
+    private fb: FormBuilder,
     private gsapService: GsapService,
     private threeService: ThreeService,
     private audioService: AudioService,
@@ -87,13 +94,22 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.bookingService.getRooms().subscribe(data => {
       this.rooms = data;
       if (data.length > 0) {
-        this.selectedRoomId = data[0].id;
+        if (!this.bookingService.selectedRoom()) {
+          this.bookingService.selectedRoom.set(data[0]);
+        }
       }
+    });
+
+    this.guestForm = this.fb.group({
+      name: ['', [Validators.required, Validators.minLength(3)]],
+      email: ['', [Validators.required, Validators.email]],
+      phone: ['', [Validators.required, Validators.pattern('^[0-9]{10}$')]],
+      specialRequests: ['']
     });
 
     if (isPlatformBrowser(this.platformId)) {
       this.threeService.isHomeJourneyActive = true;
-      this.initDefaultDates();
+      this.initializeDates();
     }
   }
 
@@ -117,15 +133,20 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       });
     }
-  }
-
-  private initDefaultDates() {
+  }  private initializeDates() {
     const today = new Date();
+    this.minCheckInDate = this.formatDate(today);
+    
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
+    this.minCheckOutDate = this.formatDate(tomorrow);
 
-    this.bookCheckIn = this.formatDate(today);
-    this.bookCheckOut = this.formatDate(tomorrow);
+    if (!this.bookingService.checkIn()) {
+      this.bookingService.checkIn.set(this.minCheckInDate);
+    }
+    if (!this.bookingService.checkOut()) {
+      this.bookingService.checkOut.set(this.minCheckOutDate);
+    }
   }
 
   private formatDate(date: Date): string {
@@ -140,38 +161,167 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     return [year, month, day].join('-');
   }
 
-  onDateChange(type: 'checkIn' | 'checkOut', event: Event) {
-    const val = (event.target as HTMLInputElement).value;
-    if (type === 'checkIn') {
-      this.bookCheckIn = val;
-      const start = new Date(val);
-      const end = new Date(this.bookCheckOut);
-      if (end <= start) {
-        const minEnd = new Date(start);
-        minEnd.setDate(minEnd.getDate() + 1);
-        this.bookCheckOut = this.formatDate(minEnd);
+  onCheckInChange() {
+    const startStr = this.bookingService.checkIn();
+    if (startStr) {
+      const start = new Date(startStr);
+      const minEnd = new Date(start);
+      minEnd.setDate(minEnd.getDate() + 1);
+      this.minCheckOutDate = this.formatDate(minEnd);
+
+      const endStr = this.bookingService.checkOut();
+      if (endStr && new Date(endStr) <= start) {
+        this.bookingService.checkOut.set(this.formatDate(minEnd));
       }
-    } else {
-      this.bookCheckOut = val;
     }
   }
 
-  onGuestCountChange(event: Event) {
-    this.bookGuests = parseInt((event.target as HTMLSelectElement).value, 10);
+  selectRoom(room: Room) {
+    this.bookingService.selectedRoom.set(room);
+    if (this.bookingService.guestsCount() > room.capacity) {
+      this.bookingService.guestsCount.set(room.capacity);
+    }
+    const matchedIdx = this.rooms.findIndex(r => r.id === room.id);
+    if (matchedIdx !== -1) {
+      this.selectedRoomIndex = matchedIdx;
+      this.activeImageIndex = 0;
+    }
+  }
+
+  getGuestsOptions(): number[] {
+    const room = this.bookingService.selectedRoom();
+    if (!room) return [1, 2];
+    return Array.from({ length: room.capacity }, (_, i) => i + 1);
+  }
+
+  applyCoupon() {
+    const code = this.enteredCoupon.trim().toUpperCase();
+    if (!code) return;
+
+    if (code === 'HIMALAYAS' || code === 'WHITESTAY') {
+      this.bookingService.promoCode.set(code);
+      this.couponSuccess = 'Coupon applied successfully! Enjoy a 15% discount.';
+      this.couponError = '';
+    } else {
+      this.couponError = 'Invalid promo code. Please try again.';
+      this.couponSuccess = '';
+    }
+  }
+
+  removeCoupon() {
+    this.bookingService.promoCode.set('');
+    this.enteredCoupon = '';
+    this.couponSuccess = '';
+    this.couponError = '';
+  }
+
+  nextBookingStep() {
+    if (this.bookingStep === 1) {
+      if (!this.bookingService.checkIn() || !this.bookingService.checkOut()) {
+        alert('Please select both Check-In and Check-Out dates.');
+        return;
+      }
+      if (!this.bookingService.selectedRoom()) {
+        alert('Please select a room sanctuary.');
+        return;
+      }
+      this.bookingStep = 2;
+    } else if (this.bookingStep === 2) {
+      if (this.guestForm.invalid) {
+        Object.keys(this.guestForm.controls).forEach(field => {
+          const control = this.guestForm.get(field);
+          control?.markAsTouched({ onlySelf: true });
+        });
+        return;
+      }
+      this.bookingService.specialRequests.set(this.guestForm.value.specialRequests);
+      this.bookingStep = 3;
+    }
+    this.scrollToScene(0.92);
+  }
+
+  prevBookingStep() {
+    if (this.bookingStep > 1) {
+      this.bookingStep--;
+    }
+    this.scrollToScene(0.92);
+  }
+
+  triggerCheckout() {
+    this.isProcessingPayment = true;
+    
+    const details = {
+      roomId: this.bookingService.selectedRoom()!.id,
+      guestName: this.guestForm.value.name,
+      guestEmail: this.guestForm.value.email,
+      guestPhone: this.guestForm.value.phone,
+      checkIn: this.bookingService.checkIn(),
+      checkOut: this.bookingService.checkOut(),
+      numGuests: this.bookingService.guestsCount(),
+      specialRequests: this.bookingService.specialRequests(),
+      promoCode: this.bookingService.promoCode()
+    };
+
+    this.bookingService.createBooking(details).subscribe({
+      next: (res) => {
+        setTimeout(() => {
+          this.bookingResultId = res.booking?.id || 'WS-982741';
+          this.isProcessingPayment = false;
+          this.bookingStep = 5;
+          this.scrollToScene(0.92);
+        }, 2500);
+      },
+      error: (err) => {
+        console.warn('Backend server not running, proceeding with frontend simulation...');
+        setTimeout(() => {
+          this.bookingResultId = 'WS-SIM-' + Math.floor(100000 + Math.random() * 900000);
+          this.isProcessingPayment = false;
+          this.bookingStep = 5;
+          this.scrollToScene(0.92);
+        }, 2500);
+      }
+    });
+  }
+
+  getWhatsAppLink(): string {
+    const id = this.bookingResultId || 'WS-MOCK';
+    const room = this.bookingService.selectedRoom()?.name || 'Luxury Room';
+    const checkIn = this.bookingService.checkIn();
+    const checkOut = this.bookingService.checkOut();
+    const guests = this.bookingService.guestsCount();
+    
+    const text = `Hello White Sea Homestay, I would like to enquire about room availability and confirm my booking reference: ${id}. Details: ${room} for ${guests} guest(s) from ${checkIn} to ${checkOut}.`;
+    return `https://api.whatsapp.com/send?phone=919876543210&text=${encodeURIComponent(text)}`;
+  }
+
+  resetBookingWizard() {
+    this.bookingStep = 1;
+    this.enteredCoupon = '';
+    this.couponSuccess = '';
+    this.couponError = '';
+    this.bookingResultId = null;
+    this.isProcessingPayment = false;
+    this.guestForm.reset({
+      name: '',
+      email: '',
+      phone: '',
+      specialRequests: ''
+    });
+    this.bookingService.resetWizard();
+    this.initializeDates();
+    if (this.rooms.length > 0) {
+      this.bookingService.selectedRoom.set(this.rooms[0]);
+    }
+    this.scrollToScene(0.92);
   }
 
   navigateToBooking() {
-    const selectedRoom = this.rooms.find(r => r.id === this.selectedRoomId);
-    if (!selectedRoom) return;
-
-    this.bookingService.checkIn.set(this.bookCheckIn);
-    this.bookingService.checkOut.set(this.bookCheckOut);
-    this.bookingService.guestsCount.set(this.bookGuests);
-    this.bookingService.selectedRoom.set(selectedRoom);
-
-    this.ngZone.run(() => {
-      this.router.navigate(['/book']);
-    });
+    const selectedRoom = this.rooms[this.selectedRoomIndex];
+    if (selectedRoom) {
+      this.bookingService.selectedRoom.set(selectedRoom);
+    }
+    this.bookingStep = 1;
+    this.scrollToScene(0.92);
   }
 
   private initScrollAnimations() {

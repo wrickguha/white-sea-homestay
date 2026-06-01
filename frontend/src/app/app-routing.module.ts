@@ -7,10 +7,6 @@ const routes: Routes = [
     loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent)
   },
   {
-    path: 'book',
-    loadComponent: () => import('./features/booking/booking.component').then(m => m.BookingComponent)
-  },
-  {
     path: 'concierge',
     loadComponent: () => import('./features/concierge/concierge.component').then(m => m.ConciergeComponent)
   },

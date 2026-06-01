@@ -357,81 +357,378 @@
     <!-- SCENE 9: BOOKING EXPERIENCE (9.0 - 9.8)              -->
     <!-- ---------------------------------------------------- -->
     <div id="scene9" class="scene-overlay absolute inset-0 w-full h-full flex items-center justify-center p-6 z-20">
-      <div class="w-full max-w-2xl p-8 rounded-3xl glass-panel border border-white/10 shadow-2xl pointer-events-auto flex flex-col gap-6 text-left animate-fade-in">
-        <div class="text-center md:text-left">
-          <span class="text-[10px] uppercase tracking-[0.35em] text-gold-500 font-bold block mb-1">Check Availability</span>
-          <h2 class="text-2xl md:text-4xl font-serif text-forest-950 dark:text-cream-100">Reserve Your Mountain Memory</h2>
+      
+      <!-- STEP 1: DATES & ROOM SELECTION -->
+      <div *ngIf="bookingStep === 1" class="w-full max-w-2xl p-6 md:p-8 rounded-3xl glass-panel border border-white/10 shadow-2xl pointer-events-auto flex flex-col gap-5 text-left animate-fade-in">
+        <div class="text-center md:text-left flex justify-between items-baseline">
+          <div>
+            <span class="text-[9px] uppercase tracking-[0.35em] text-gold-500 font-bold block mb-1">Check Availability</span>
+            <h2 class="text-xl md:text-3xl font-serif text-forest-950 dark:text-cream-100">Reserve Your Mountain Memory</h2>
+          </div>
+          <span class="text-[9px] uppercase tracking-wider text-gold-400 font-semibold">Step 1 of 4</span>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <!-- Check In -->
-          <div class="flex flex-col gap-1.5">
+          <div class="flex flex-col gap-1">
             <label class="text-[8px] uppercase tracking-wider text-forest-800 dark:text-cream-200/60 font-semibold">Check In</label>
             <input 
               type="date" 
-              [value]="bookCheckIn"
-              (change)="onDateChange('checkIn', $event)"
-              class="w-full bg-forest-950/5 dark:bg-white/5 border border-forest-950/10 dark:border-white/10 rounded-xl px-4 py-3 text-xs text-forest-900 dark:text-cream-100 focus:outline-none focus:border-gold-500"
+              [min]="minCheckInDate"
+              [ngModel]="bookingService.checkIn()"
+              (ngModelChange)="bookingService.checkIn.set($event); onCheckInChange()"
+              class="w-full bg-forest-950/5 dark:bg-white/5 border border-forest-950/10 dark:border-white/10 rounded-xl px-4 py-2.5 text-xs text-forest-900 dark:text-cream-100 focus:outline-none focus:border-gold-500"
             >
           </div>
           
           <!-- Check Out -->
-          <div class="flex flex-col gap-1.5">
+          <div class="flex flex-col gap-1">
             <label class="text-[8px] uppercase tracking-wider text-forest-800 dark:text-cream-200/60 font-semibold">Check Out</label>
             <input 
               type="date" 
-              [value]="bookCheckOut"
-              (change)="onDateChange('checkOut', $event)"
-              class="w-full bg-forest-950/5 dark:bg-white/5 border border-forest-950/10 dark:border-white/10 rounded-xl px-4 py-3 text-xs text-forest-900 dark:text-cream-100 focus:outline-none focus:border-gold-500"
+              [min]="minCheckOutDate"
+              [ngModel]="bookingService.checkOut()"
+              (ngModelChange)="bookingService.checkOut.set($event)"
+              class="w-full bg-forest-950/5 dark:bg-white/5 border border-forest-950/10 dark:border-white/10 rounded-xl px-4 py-2.5 text-xs text-forest-900 dark:text-cream-100 focus:outline-none focus:border-gold-500"
             >
           </div>
 
           <!-- Guests -->
-          <div class="flex flex-col gap-1.5">
+          <div class="flex flex-col gap-1">
             <label class="text-[8px] uppercase tracking-wider text-forest-800 dark:text-cream-200/60 font-semibold">Guests</label>
             <select 
-              [value]="bookGuests"
-              (change)="onGuestCountChange($event)"
-              class="w-full bg-forest-950/5 dark:bg-white/5 border border-forest-950/10 dark:border-white/10 rounded-xl px-4 py-3 text-xs text-forest-900 dark:text-cream-100 focus:outline-none focus:border-gold-500"
+              [ngModel]="bookingService.guestsCount()"
+              (ngModelChange)="bookingService.guestsCount.set(+$event)"
+              class="w-full bg-forest-950/5 dark:bg-white/5 border border-forest-950/10 dark:border-white/10 rounded-xl px-4 py-2.5 text-xs text-forest-900 dark:text-cream-100 focus:outline-none focus:border-gold-500 dark:bg-forest-950"
             >
-              <option value="1">1 Guest</option>
-              <option value="2">2 Guests</option>
-              <option value="3">3 Guests</option>
-              <option value="4">4 Guests</option>
+              <option *ngFor="let num of getGuestsOptions()" [value]="num" class="dark:text-forest-950">{{ num }} Guest{{ num > 1 ? 's' : '' }}</option>
             </select>
           </div>
         </div>
 
         <!-- Room Options list -->
-        <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-2">
           <label class="text-[8px] uppercase tracking-wider text-forest-800 dark:text-cream-200/60 font-semibold">Choose Sanctuary Room</label>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div 
               *ngFor="let room of rooms" 
-              [ngClass]="selectedRoomId === room.id ? 'border-gold-400 bg-gold-400/10' : 'border-forest-950/10 dark:border-white/10'"
-              (click)="selectedRoomId = room.id"
-              class="border rounded-2xl p-4 cursor-pointer hover:border-gold-400 transition-all duration-300 flex flex-col gap-2 bg-forest-950/5 dark:bg-white/5"
+              [ngClass]="bookingService.selectedRoom()?.id === room.id ? 'border-gold-400 bg-gold-400/10' : 'border-forest-950/10 dark:border-white/10'"
+              (click)="selectRoom(room)"
+              class="border rounded-2xl p-3 cursor-pointer hover:border-gold-400 transition-all duration-300 flex flex-col gap-1.5 bg-forest-950/5 dark:bg-white/5"
             >
-              <div class="flex justify-between items-baseline">
-                <h4 class="text-xs font-serif font-bold text-forest-950 dark:text-cream-100">{{ room.name }}</h4>
-              </div>
+              <h4 class="text-xs font-serif font-bold text-forest-950 dark:text-cream-100">{{ room.name }}</h4>
               <p class="text-[9px] font-light text-forest-800/70 dark:text-cream-200/60 line-clamp-2 leading-relaxed">{{ room.description }}</p>
-              <div class="mt-auto pt-2 flex justify-between items-center text-[10px]">
-                <span class="text-gold-400 font-semibold">₹{{ room.pricePerNight }}<span class="text-[8px] font-light text-forest-700/60 dark:text-cream-200/40">/night</span></span>
-                <span class="text-[8px] text-forest-700/50 dark:text-cream-200/40 font-mono">{{ room.viewType }}</span>
+              <div class="mt-auto pt-1 flex justify-between items-center text-[9px]">
+                <span class="text-gold-400 font-semibold">₹{{ room.pricePerNight }}<span class="text-[7px] font-light text-forest-700/60 dark:text-cream-200/40">/night</span></span>
+                <span class="text-[7px] text-forest-700/50 dark:text-cream-200/40 font-mono">{{ room.viewType.split(' ')[0] }}</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Reserve button -->
+        <!-- Next button -->
         <button 
-          (click)="navigateToBooking()"
-          class="w-full py-4 rounded-xl bg-forest-950 text-cream-100 dark:bg-gold-500 hover:bg-gold-500 dark:hover:bg-cream-100 dark:hover:text-forest-950 text-xs uppercase tracking-widest font-semibold transition-all duration-500 shadow-md"
+          (click)="nextBookingStep()"
+          class="w-full py-3.5 rounded-xl bg-forest-950 text-cream-100 dark:bg-gold-500 hover:bg-gold-500 dark:hover:bg-cream-100 dark:hover:text-forest-950 text-xs uppercase tracking-widest font-semibold transition-all duration-500 shadow-md"
         >
           Book Selected Sanctuary
         </button>
       </div>
+
+      <!-- STEP 2: GUEST DETAILS FORM -->
+      <div *ngIf="bookingStep === 2" class="w-full max-w-2xl p-6 md:p-8 rounded-3xl glass-panel border border-white/10 shadow-2xl pointer-events-auto flex flex-col gap-4 text-left animate-fade-in">
+        <div class="flex justify-between items-baseline">
+          <div>
+            <span class="text-[9px] uppercase tracking-[0.35em] text-gold-500 font-bold block mb-1">Information</span>
+            <h2 class="text-xl md:text-3xl font-serif text-forest-950 dark:text-cream-100">Guest Information</h2>
+          </div>
+          <span class="text-[9px] uppercase tracking-wider text-gold-400 font-semibold">Step 2 of 4</span>
+        </div>
+        <div class="w-full h-[1px] bg-forest-950/10 dark:bg-white/5"></div>
+
+        <form [formGroup]="guestForm" class="flex flex-col gap-4">
+          <!-- Full Name -->
+          <div class="flex flex-col gap-1">
+            <label class="text-[9px] uppercase tracking-widest text-forest-800 dark:text-cream-300/60 font-semibold">Full Name</label>
+            <input 
+              type="text" 
+              formControlName="name"
+              placeholder="e.g. John Doe"
+              [ngClass]="guestForm.get('name')?.invalid && guestForm.get('name')?.touched ? 'border-red-500' : 'border-forest-950/15 dark:border-white/10'"
+              class="px-4 py-2.5 rounded-xl border bg-transparent text-xs focus:outline-none focus:border-gold-400 dark:text-white"
+            >
+            <span *ngIf="guestForm.get('name')?.invalid && guestForm.get('name')?.touched" class="text-[8px] text-red-500">Name is required (min 3 characters).</span>
+          </div>
+
+          <!-- Contact grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Email -->
+            <div class="flex flex-col gap-1">
+              <label class="text-[9px] uppercase tracking-widest text-forest-800 dark:text-cream-300/60 font-semibold">Email Address</label>
+              <input 
+                type="email" 
+                formControlName="email"
+                placeholder="e.g. email@domain.com"
+                [ngClass]="guestForm.get('email')?.invalid && guestForm.get('email')?.touched ? 'border-red-500' : 'border-forest-950/15 dark:border-white/10'"
+                class="px-4 py-2.5 rounded-xl border bg-transparent text-xs focus:outline-none focus:border-gold-400 dark:text-white"
+              >
+              <span *ngIf="guestForm.get('email')?.invalid && guestForm.get('email')?.touched" class="text-[8px] text-red-500">Enter a valid email.</span>
+            </div>
+
+            <!-- Phone -->
+            <div class="flex flex-col gap-1">
+              <label class="text-[9px] uppercase tracking-widest text-forest-800 dark:text-cream-300/60 font-semibold">Phone Number</label>
+              <input 
+                type="tel" 
+                formControlName="phone"
+                placeholder="e.g. 9876543210"
+                [ngClass]="guestForm.get('phone')?.invalid && guestForm.get('phone')?.touched ? 'border-red-500' : 'border-forest-950/15 dark:border-white/10'"
+                class="px-4 py-2.5 rounded-xl border bg-transparent text-xs focus:outline-none focus:border-gold-400 dark:text-white"
+              >
+              <span *ngIf="guestForm.get('phone')?.invalid && guestForm.get('phone')?.touched" class="text-[8px] text-red-500">Enter valid 10-digit number.</span>
+            </div>
+          </div>
+
+          <!-- Special Requests -->
+          <div class="flex flex-col gap-1">
+            <label class="text-[9px] uppercase tracking-widest text-forest-800 dark:text-cream-300/60 font-semibold">Special Requests (Optional)</label>
+            <textarea 
+              formControlName="specialRequests"
+              rows="2"
+              placeholder="Dietary preferences, arrival hours, bedding setups..."
+              class="px-4 py-2.5 rounded-xl border border-forest-950/15 dark:border-white/10 bg-transparent text-xs focus:outline-none focus:border-gold-400 dark:text-white resize-none"
+            ></textarea>
+          </div>
+        </form>
+
+        <!-- Actions -->
+        <div class="flex justify-between items-center mt-3">
+          <button (click)="prevBookingStep()" class="text-[10px] uppercase tracking-widest text-forest-800 dark:text-cream-200 hover:text-gold-400 transition-colors">
+            ← Back
+          </button>
+          <button 
+            (click)="nextBookingStep()" 
+            class="px-6 py-3 rounded-xl bg-forest-950 text-cream-100 dark:bg-gold-500 hover:bg-gold-500 dark:hover:bg-cream-100 dark:hover:text-forest-950 text-[10px] uppercase tracking-widest font-semibold transition-all duration-300"
+          >
+            Review Summary
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 3: REVIEW & INVOICE SUMMARY -->
+      <div *ngIf="bookingStep === 3" class="w-full max-w-3xl p-6 md:p-8 rounded-3xl glass-panel border border-white/10 shadow-2xl pointer-events-auto flex flex-col gap-4 text-left animate-fade-in">
+        <div class="flex justify-between items-baseline">
+          <div>
+            <span class="text-[9px] uppercase tracking-[0.35em] text-gold-500 font-bold block mb-1">Checkout</span>
+            <h2 class="text-xl md:text-3xl font-serif text-forest-950 dark:text-cream-100">Review & Confirmation</h2>
+          </div>
+          <span class="text-[9px] uppercase tracking-wider text-gold-400 font-semibold">Step 3 of 4</span>
+        </div>
+        <div class="w-full h-[1px] bg-forest-950/10 dark:bg-white/5"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          <!-- Summary Details -->
+          <div class="md:col-span-7 flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 text-[10px] font-light">
+              <div>
+                <span class="text-forest-700 dark:text-cream-300/40 block text-[8px] uppercase tracking-wider">Sanctuary Room</span>
+                <span class="font-medium text-xs text-forest-950 dark:text-cream-100">{{ bookingService.selectedRoom()?.name }}</span>
+              </div>
+              <div>
+                <span class="text-forest-700 dark:text-cream-300/40 block text-[8px] uppercase tracking-wider">Guests</span>
+                <span class="font-medium text-xs text-forest-950 dark:text-cream-100">{{ bookingService.guestsCount() }} Guest(s)</span>
+              </div>
+              <div>
+                <span class="text-forest-700 dark:text-cream-300/40 block text-[8px] uppercase tracking-wider">Check-In</span>
+                <span class="font-medium text-xs text-forest-950 dark:text-cream-100">{{ bookingService.checkIn() }}</span>
+              </div>
+              <div>
+                <span class="text-forest-700 dark:text-cream-300/40 block text-[8px] uppercase tracking-wider">Check-Out</span>
+                <span class="font-medium text-xs text-forest-950 dark:text-cream-100">{{ bookingService.checkOut() }}</span>
+              </div>
+              <div class="col-span-2">
+                <span class="text-forest-700 dark:text-cream-300/40 block text-[8px] uppercase tracking-wider">Guest Name & Contact</span>
+                <span class="font-medium text-xs text-forest-950 dark:text-cream-100">{{ guestForm.value.name }} ({{ guestForm.value.phone }})</span>
+              </div>
+              <div class="col-span-2" *ngIf="bookingService.specialRequests()">
+                <span class="text-forest-700 dark:text-cream-300/40 block text-[8px] uppercase tracking-wider">Special Requests</span>
+                <span class="italic text-forest-800 dark:text-cream-200/70">{{ bookingService.specialRequests() }}</span>
+              </div>
+            </div>
+
+            <div class="w-full h-[1px] bg-forest-950/10 dark:bg-white/5"></div>
+
+            <!-- Promo Code Input -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-[9px] uppercase tracking-widest text-forest-800 dark:text-cream-300/60 font-semibold">Have a Promo Code?</label>
+              <div class="flex gap-2">
+                <input 
+                  type="text" 
+                  [(ngModel)]="enteredCoupon"
+                  placeholder="e.g. HIMALAYAS"
+                  [disabled]="!!bookingService.promoCode()"
+                  class="flex-grow px-3 py-2 rounded-xl border border-forest-950/15 dark:border-white/10 bg-transparent text-xs focus:outline-none focus:border-gold-400 dark:text-white"
+                >
+                <button 
+                  *ngIf="!bookingService.promoCode()"
+                  (click)="applyCoupon()"
+                  class="px-4 py-2 rounded-xl border border-gold-400 text-gold-400 hover:bg-gold-400 hover:text-white text-[9px] uppercase tracking-widest font-semibold transition-all"
+                >
+                  Apply
+                </button>
+                <button 
+                  *ngIf="bookingService.promoCode()"
+                  (click)="removeCoupon()"
+                  class="px-4 py-2 rounded-xl border border-red-500 text-red-500 hover:bg-red-500 hover:text-white text-[9px] uppercase tracking-widest font-semibold transition-all"
+                >
+                  Remove
+                </button>
+              </div>
+              <span *ngIf="couponSuccess" class="text-[8px] text-green-600 font-medium">{{ couponSuccess }}</span>
+              <span *ngIf="couponError" class="text-[8px] text-red-500 font-medium">{{ couponError }}</span>
+            </div>
+          </div>
+
+          <!-- Pricing math and Confirm Pay -->
+          <div class="md:col-span-5 flex flex-col gap-4 border-t md:border-t-0 md:border-l border-forest-950/10 dark:border-white/5 pt-4 md:pt-0 md:pl-6">
+            <h3 class="text-xs font-serif text-forest-950 dark:text-cream-100 font-medium uppercase tracking-wider">Pricing Summary</h3>
+            
+            <div class="flex flex-col gap-2 text-[10px] font-light text-forest-800 dark:text-cream-200/80">
+              <div class="flex justify-between">
+                <span>₹{{ bookingService.selectedRoom()?.pricePerNight }} × {{ bookingService.nightsCount() }} Night(s)</span>
+                <span class="font-medium">₹{{ bookingService.subtotal() }}</span>
+              </div>
+              <div class="flex justify-between" *ngIf="bookingService.discount() > 0">
+                <span>Discount (15%)</span>
+                <span class="font-medium text-green-600">-₹{{ bookingService.discount() }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span>GST Tax (12%)</span>
+                <span class="font-medium">₹{{ bookingService.gstTax() }}</span>
+              </div>
+              <div class="w-full h-[1px] bg-forest-950/10 dark:bg-white/5 my-0.5"></div>
+              <div class="flex justify-between text-xs font-serif font-semibold text-forest-950 dark:text-cream-100">
+                <span>Total Amount</span>
+                <span class="text-gold-400">₹{{ bookingService.totalAmount() }}</span>
+              </div>
+            </div>
+
+            <button 
+              (click)="triggerCheckout()"
+              class="w-full py-3 rounded-xl bg-forest-950 text-cream-100 dark:bg-gold-500 hover:bg-gold-500 dark:hover:bg-cream-100 dark:hover:text-forest-950 text-[10px] uppercase tracking-widest font-semibold transition-all duration-300 shadow-md"
+            >
+              Confirm & Pay
+            </button>
+
+            <!-- Secure notice -->
+            <div class="flex items-center justify-center gap-1.5 text-[7px] uppercase tracking-wider text-forest-750/50 dark:text-cream-300/40">
+              <svg class="w-3 h-3 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+              Secured Payments via Razorpay
+            </div>
+          </div>
+        </div>
+
+        <!-- Go back -->
+        <button (click)="prevBookingStep()" class="text-[9px] uppercase tracking-widest text-forest-800 dark:text-cream-200 hover:text-gold-400 transition-colors mt-2 self-start">
+          ← Go Back
+        </button>
+      </div>
+
+      <!-- STEP 4: CONNECTING TO RAZORPAY LOADER OVERLAY -->
+      <div *ngIf="isProcessingPayment" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-forest-950/80 backdrop-blur-md text-cream-100 rounded-3xl">
+        <div class="flex flex-col items-center gap-5 max-w-xs text-center px-4">
+          <div class="w-10 h-10 rounded-full border-t-2 border-r-2 border-gold-400 animate-spin"></div>
+          <h3 class="text-base font-serif text-gold-400">Connecting to Razorpay</h3>
+          <p class="text-[10px] font-light text-cream-200/60 leading-relaxed">
+            Please do not refresh this page. We are securely creating your booking session and initializing payment gateways...
+          </p>
+        </div>
+      </div>
+
+      <!-- STEP 5: BOOKING CONFIRMATION & LUXURY TICKET -->
+      <div *ngIf="bookingStep === 5" class="w-full max-w-lg p-6 rounded-3xl glass-panel border border-white/10 shadow-2xl pointer-events-auto flex flex-col items-center gap-5 text-center animate-fade-in">
+        <div class="w-10 h-10 rounded-full bg-green-500/10 border border-green-500/30 flex items-center justify-center text-green-500 shadow-md">
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+        </div>
+
+        <div>
+          <h2 class="text-xl font-serif text-forest-950 dark:text-cream-100 font-medium">Sanctuary Reserved</h2>
+          <p class="text-[9px] text-forest-800/80 dark:text-cream-200/60 mt-1">A confirmation email has been sent. Your luxury mountain ticket is ready.</p>
+        </div>
+
+        <!-- Luxury Ticket Design -->
+        <div class="w-full rounded-2xl overflow-hidden shadow-xl border border-gold-400/25 bg-forest-950 text-cream-100 relative text-left">
+          <!-- Notch cuts -->
+          <div class="absolute left-[-8px] top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-cream-100 dark:bg-forest-950 z-20"></div>
+          <div class="absolute right-[-8px] top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-cream-100 dark:bg-forest-950 z-20"></div>
+
+          <!-- Ticket Header -->
+          <div class="bg-forest-900 px-6 py-4 flex justify-between items-center border-b border-white/5">
+            <div>
+              <span class="text-[7px] uppercase tracking-widest text-cream-300/40 block">Booking Reference</span>
+              <span class="text-xs font-semibold tracking-wider text-gold-400">{{ bookingResultId }}</span>
+            </div>
+            <div class="text-right">
+              <span class="text-[7px] uppercase tracking-widest text-cream-300/40 block">Location</span>
+              <span class="text-[9px] uppercase tracking-wide text-cream-100">Dow Hill, Kurseong</span>
+            </div>
+          </div>
+
+          <!-- Ticket Body -->
+          <div class="px-6 py-4 flex flex-col gap-4">
+            <div>
+              <span class="text-[7px] uppercase tracking-widest text-cream-300/40 block">Sanctuary Room Category</span>
+              <h3 class="text-sm font-serif text-gold-400 mt-0.5">{{ bookingService.selectedRoom()?.name }}</h3>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-[10px] font-light text-cream-200/80">
+              <div>
+                <span class="text-[7px] uppercase tracking-widest text-cream-300/40 block">Check-In Date</span>
+                <span class="font-medium text-cream-100">{{ bookingService.checkIn() }}</span>
+              </div>
+              <div>
+                <span class="text-[7px] uppercase tracking-widest text-cream-300/40 block">Check-Out Date</span>
+                <span class="font-medium text-cream-100">{{ bookingService.checkOut() }}</span>
+              </div>
+              <div>
+                <span class="text-[7px] uppercase tracking-widest text-cream-300/40 block">Nights Count</span>
+                <span class="font-medium text-cream-100">{{ bookingService.nightsCount() }} Night(s)</span>
+              </div>
+              <div>
+                <span class="text-[7px] uppercase tracking-widest text-cream-300/40 block">Guests Reserved</span>
+                <span class="font-medium text-cream-100">{{ bookingService.guestsCount() }} Guest(s)</span>
+              </div>
+            </div>
+
+            <div class="border-t border-dashed border-white/10 my-0.5"></div>
+
+            <div class="flex justify-between items-center text-[10px]">
+              <span class="text-[7px] uppercase tracking-widest text-cream-300/40">Amount Paid (GST Incl.)</span>
+              <span class="text-sm font-serif font-semibold text-gold-400">₹{{ bookingService.totalAmount() }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- WhatsApp + Return Button -->
+        <div class="flex flex-col w-full gap-2 mt-2">
+          <a 
+            [href]="getWhatsAppLink()"
+            target="_blank"
+            class="w-full py-3 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white text-[10px] uppercase tracking-widest font-semibold flex items-center justify-center gap-2 transition-all shadow-md"
+          >
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.733-1.455L0 24zm6.29-4.18c1.677.994 3.502 1.517 5.705 1.518 5.7 0 10.337-4.636 10.341-10.342.002-2.76-1.074-5.357-3.031-7.315-1.956-1.957-4.551-3.031-7.315-3.032-5.702 0-10.34 4.637-10.344 10.344-.001 1.944.505 3.839 1.47 5.534l-.979 3.576 3.654-.959zM18.23 15.34c-.34-.17-2.01-.99-2.324-1.1-.312-.115-.54-.17-.768.17-.227.34-.88 1.1-.1 1.185.228.085.65.17.65.17s.456-.255.74-.483c.228-.182.4-.41.4-.41s-.114-.085-.312-.17zm-6.23-7.51c-.114-.228-.228-.228-.34-.228s-.228 0-.34 0c-.114 0-.312.056-.455.2a2.383 2.383 0 00-.739 1.763c0 1.052.768 2.076.88 2.218.114.142 1.507 2.304 3.654 3.23.51.22.91.353 1.223.454.512.162.978.139 1.348.084.412-.061 1.25-.512 1.428-1.01s.178-.923.128-1.011c-.05-.088-.178-.142-.512-.312z"/></svg>
+            Confirm Status via WhatsApp
+          </a>
+
+          <button 
+            (click)="resetBookingWizard()"
+            class="w-full py-3 rounded-xl border border-forest-950/20 dark:border-white/10 text-forest-800 dark:text-cream-200 hover:bg-forest-950/5 dark:hover:bg-white/5 text-[10px] uppercase tracking-widest font-semibold transition-all"
+          >
+            New Reservation
+          </button>
+        </div>
+      </div>
+
     </div>
 
     <!-- ---------------------------------------------------- -->
