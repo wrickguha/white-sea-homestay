@@ -1,0 +1,127 @@
+import { Injectable, PLATFORM_ID, Inject, NgZone } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class GsapService {
+  private lenis: Lenis | null = null;
+  public gsapInstance = gsap;
+  public scrollTriggerInstance = ScrollTrigger;
+
+  constructor(
+    @Inject(PLATFORM_ID) private platformId: Object,
+    private ngZone: NgZone
+  ) {
+    if (isPlatformBrowser(this.platformId)) {
+      this.ngZone.runOutsideAngular(() => {
+        this.gsapInstance.registerPlugin(this.scrollTriggerInstance);
+        this.initLenis();
+      });
+    }
+  }
+
+  /**
+   * Initializes the Lenis smooth scroll engine and binds it to GSAP's ScrollTrigger ticker.
+   */
+  private initLenis() {
+    this.lenis = new Lenis({
+      autoRaf: true, // Enable Lenis built-in animation frame loop
+      duration: 1.2,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // smooth exponential out
+      orientation: 'vertical',
+      gestureOrientation: 'vertical',
+      smoothWheel: true,
+      wheelMultiplier: 1.0,
+      touchMultiplier: 1.5,
+      infinite: false,
+    });
+
+    // Update ScrollTrigger on scroll
+    this.lenis.on('scroll', () => {
+      this.scrollTriggerInstance.update();
+    });
+  }
+
+  /**
+   * Returns the Lenis instance.
+   */
+  getLenis(): Lenis | null {
+    return this.lenis;
+  }
+
+  /**
+   * Smoothly scrolls to a specific DOM element or selector.
+   */
+  scrollTo(target: string | HTMLElement, offset: number = 0) {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.lenis?.scrollTo(target, {
+      offset: offset,
+      duration: 1.5,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t))
+    });
+  }
+
+  /**
+   * Refreshes ScrollTrigger positions (call after dynamic DOM updates).
+   */
+  refresh() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.scrollTriggerInstance.refresh();
+  }
+
+  /**
+   * Utility for premium text character split-reveal animation.
+   */
+  animateTextReveal(element: HTMLElement) {
+    if (!isPlatformBrowser(this.platformId)) return;
+    
+    this.ngZone.runOutsideAngular(() => {
+      // Create editorial slide-up effect
+      this.gsapInstance.fromTo(element.querySelectorAll('.char'), 
+        { 
+          y: '100%', 
+          opacity: 0 
+        },
+        {
+          y: '0%',
+          opacity: 1,
+          duration: 1.0,
+          stagger: 0.02,
+          ease: 'power4.out',
+          scrollTrigger: {
+            trigger: element,
+            start: 'top 85%',
+            toggleActions: 'play none none none'
+          }
+        }
+      );
+    });
+  }
+
+  /**
+   * Helper to set up a scroll parallax effect on an element.
+   */
+  setParallax(element: HTMLElement, speed: number = -100) {
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    this.ngZone.runOutsideAngular(() => {
+      this.gsapInstance.fromTo(element,
+        { y: 0 },
+        {
+          y: speed,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: element,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: true
+          }
+        }
+      );
+    });
+  }
+}
