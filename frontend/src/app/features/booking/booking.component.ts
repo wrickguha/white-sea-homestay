@@ -54,6 +54,11 @@ export class BookingComponent implements OnInit {
     if (isPlatformBrowser(this.platformId)) {
       this.gsapService.scrollTo(0);
     }
+
+    // Skip directly to guest details if pre-selected on home screen
+    if (this.bookingService.selectedRoom() && this.bookingService.checkIn() && this.bookingService.checkOut()) {
+      this.currentStep = 3;
+    }
   }
 
   private initializeDates() {
@@ -123,6 +128,9 @@ export class BookingComponent implements OnInit {
     }
     
     this.scrollToTop();
+    setTimeout(() => {
+      this.gsapService.refresh();
+    }, 150);
   }
 
   prevStep() {
@@ -130,6 +138,9 @@ export class BookingComponent implements OnInit {
       this.currentStep--;
     }
     this.scrollToTop();
+    setTimeout(() => {
+      this.gsapService.refresh();
+    }, 150);
   }
 
   selectRoom(room: Room) {
@@ -193,6 +204,9 @@ export class BookingComponent implements OnInit {
           this.isProcessingPayment = false;
           this.currentStep = 6; // Redirect to confirmation ticket
           this.scrollToTop();
+          setTimeout(() => {
+            this.gsapService.refresh();
+          }, 150);
         }, 2500);
       },
       error: (err) => {
@@ -202,6 +216,9 @@ export class BookingComponent implements OnInit {
           this.isProcessingPayment = false;
           this.currentStep = 6;
           this.scrollToTop();
+          setTimeout(() => {
+            this.gsapService.refresh();
+          }, 150);
         }, 2500);
       }
     });
@@ -220,7 +237,7 @@ export class BookingComponent implements OnInit {
 
   private scrollToTop() {
     if (isPlatformBrowser(this.platformId)) {
-      this.gsapService.scrollTo('app-root', 0);
+      this.gsapService.scrollTo(0);
     }
   }
 }

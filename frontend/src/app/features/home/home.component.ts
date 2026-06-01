@@ -3,7 +3,11 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { BookingService, Room } from '../../core/services/booking.service';
 import { GsapService } from '../../core/services/gsap.service';
+import { ThreeService } from '../../core/services/three.service';
+import { AudioService } from '../../core/services/audio.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { MagneticDirective } from '../../shared/directives/magnetic.directive';
+import * as THREE from 'three';
 
 @Component({
   selector: 'app-home',
@@ -11,81 +15,75 @@ import { MagneticDirective } from '../../shared/directives/magnetic.directive';
   imports: [CommonModule, RouterModule, MagneticDirective],
   templateUrl: './home.component.html',
   styles: [`
-    /* Custom handwriting draw animation */
-    @keyframes drawPath {
-      to {
-        stroke-dashoffset: 0;
-      }
+    .scene-overlay {
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .sig-path {
-      stroke-dasharray: 600;
-      stroke-dashoffset: 600;
+    .animate-fade-in {
+      animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
-    .animate-sig .sig-path {
-      animation: drawPath 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    /* Infinite scrolling gallery strip */
-    @keyframes scrollGallery {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-50%); }
-    }
-    .animate-gallery-loop {
-      animation: scrollGallery 45s linear infinite;
-    }
-    .animate-gallery-loop:hover {
-      animation-play-state: paused;
-    }
-
-    /* Horizontal line sweep */
-    .line-sweep {
-      width: 0%;
-      transition: width 1.5s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .animate-sweep .line-sweep {
-      width: 100%;
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
     }
   `]
 })
 export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   rooms: Room[] = [];
-  selectedLightboxImage: string | null = null;
-  activeTestimonial = 0;
   
   // Custom travel trail spots
   attractions = [
     { name: 'Dowhill Pine Forest', desc: 'Mysterious, misty hiking trails surrounded by towering cryptomeria trees.', time: '5 mins away' },
-    { name: 'Margaret\'s Hope Tea Garden', desc: 'Lush green valley estates producing some of the world\'s finest Darjeeling tea.', time: '15 mins away' },
-    { name: 'Darjeeling Himalayan Toy Train', desc: 'A UNESCO World Heritage steam engine winding through nearby Kurseong station.', time: '10 mins away' },
-    { name: 'Eagle\'s Craig Viewpoint', desc: 'Spectacular panoramic sunset views over the southern plains and mountains.', time: '12 mins away' }
+    { name: 'Margaret\'s Hope Tea Garden', desc: 'Lush green valley estates producing fine Darjeeling tea.', time: '15 mins away' },
+    { name: 'Darjeeling Himalayan Toy Train', desc: 'A UNESCO World Heritage steam engine winding through Kurseong.', time: '10 mins away' },
+    { name: 'Eagle\'s Craig Viewpoint', desc: 'Spectacular panoramic sunset views over mountains and plains.', time: '12 mins away' }
   ];
 
   testimonials = [
-    { name: 'Aarav Mehta', loc: 'Mumbai', text: 'Staying at White Sea was a dream. Waking up to the mist flowing into the pine trees right from the balcony was therapeutic. The hospitality felt like family.', stars: 5, avatar: 'assets/images/host.jpg' },
-    { name: 'Sarah Jenkins', loc: 'United Kingdom', text: 'Absolute luxury in the lap of nature. The room design was gorgeous, the home-cooked local thali was delicious, and the hosts guide map helped me explore trails tourists never see.', stars: 5, avatar: 'assets/images/host.jpg' },
-    { name: 'Rohit & Neha', loc: 'Delhi', text: 'Cozy fireplace, warm hospitality, and pure silence except for the wind. The Misty Attic room is perfect for couples. We will definitely come back!', stars: 5, avatar: 'assets/images/host.jpg' }
+    { name: 'Aarav Mehta', loc: 'Mumbai', text: 'Staying at White Sea was a dream. Waking up to the mist flowing into the pine trees from the balcony was therapeutic. The hospitality felt like family.' },
+    { name: 'Sarah Jenkins', loc: 'United Kingdom', text: 'Absolute luxury in the lap of nature. The room design was gorgeous, the home-cooked local thali was delicious, and the host’s secret guide was excellent.' },
+    { name: 'Rohit & Neha', loc: 'Delhi', text: 'Cozy fireplace, warm hospitality, and pure silence. The Misty Attic room is perfect for couples. We will definitely come back!' }
   ];
 
-  galleryImages = [
-    'assets/images/rooms/pine-suite-1.jpg',
-    'assets/images/rooms/pine-suite-2.jpg',
-    'assets/images/rooms/attic-1.jpg',
-    'assets/images/rooms/attic-2.jpg',
-    'assets/images/rooms/cottage-1.jpg',
-    'assets/images/rooms/cottage-2.jpg',
-    'assets/images/experiences/forest.jpg',
-    'assets/images/experiences/tea-gardens.jpg',
-    'assets/images/experiences/train.jpg'
-  ];
+  // Hotspots projected 2D coordinates (null when not visible)
+  hotspotBedPos: { x: number, y: number } | null = null;
+  hotspotFireplacePos: { x: number, y: number } | null = null;
+  hotspotWindowPos: { x: number, y: number } | null = null;
 
-  @ViewChild('aboutSection') aboutSection!: ElementRef<HTMLDivElement>;
-  @ViewChild('hostSection') hostSection!: ElementRef<HTMLDivElement>;
-  @ViewChild('roomsSection') roomsSection!: ElementRef<HTMLDivElement>;
-  @ViewChild('attractionsSection') attractionsSection!: ElementRef<HTMLDivElement>;
+  activeHotspot: 'bed' | 'fireplace' | 'window' | null = null;
+
+  // Local booking form states
+  bookCheckIn = '';
+  bookCheckOut = '';
+  bookGuests = 1;
+  selectedRoomId = '';
+
+  // 3D coordinates for projection in room space
+  private bed3D = new THREE.Vector3(3.2, 1.25, 1.2);
+  private fireplace3D = new THREE.Vector3(-4.2, 1.25, -1.0);
+  private window3D = new THREE.Vector3(0, 6.1, 5.0);
+
+  // Saved camera state for restoring after hotspot exploration
+  private savedCameraPos = new THREE.Vector3();
+  private savedCameraTarget = new THREE.Vector3();
+
+  // Look-around dragging variables
+  private isDragging = false;
+  private previousMouse = { x: 0, y: 0 };
+  private yaw = 0;
+  private pitch = 0;
+
+  private projectionFrameId: number | null = null;
+  private masterScrollTimeline: gsap.core.Timeline | null = null;
+  private masterScrollTrigger: any = null;
 
   constructor(
     private bookingService: BookingService,
     private gsapService: GsapService,
+    private threeService: ThreeService,
+    private audioService: AudioService,
+    private themeService: ThemeService,
     private router: Router,
     private route: ActivatedRoute,
     @Inject(PLATFORM_ID) private platformId: Object,
@@ -95,122 +93,419 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit() {
     this.bookingService.getRooms().subscribe(data => {
       this.rooms = data;
+      if (data.length > 0) {
+        this.selectedRoomId = data[0].id;
+      }
     });
 
-    // Auto-rotate reviews
-    setInterval(() => {
-      this.activeTestimonial = (this.activeTestimonial + 1) % this.testimonials.length;
-    }, 6000);
+    if (isPlatformBrowser(this.platformId)) {
+      this.threeService.isHomeJourneyActive = true;
+      this.initDefaultDates();
+    }
   }
 
   ngAfterViewInit() {
     if (isPlatformBrowser(this.platformId)) {
       this.ngZone.runOutsideAngular(() => {
         this.initScrollAnimations();
+        this.initLookAroundListeners();
+        this.startProjectionLoop();
       });
 
-      // Handle fragment scrolling when arriving from other pages
+      // Handle fragments on load
       this.route.fragment.subscribe(frag => {
         if (frag) {
           setTimeout(() => {
             const el = document.getElementById(frag);
             if (el) {
-              this.gsapService.scrollTo(el, -40);
+              this.gsapService.scrollTo(el, 0);
             }
-          }, 300);
+          }, 400);
         }
       });
     }
+  }
+
+  private initDefaultDates() {
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    this.bookCheckIn = this.formatDate(today);
+    this.bookCheckOut = this.formatDate(tomorrow);
+  }
+
+  private formatDate(date: Date): string {
+    const d = new Date(date);
+    let month = '' + (d.getMonth() + 1);
+    let day = '' + d.getDate();
+    const year = d.getFullYear();
+
+    if (month.length < 2) month = '0' + month;
+    if (day.length < 2) day = '0' + day;
+
+    return [year, month, day].join('-');
+  }
+
+  onDateChange(type: 'checkIn' | 'checkOut', event: Event) {
+    const val = (event.target as HTMLInputElement).value;
+    if (type === 'checkIn') {
+      this.bookCheckIn = val;
+      const start = new Date(val);
+      const end = new Date(this.bookCheckOut);
+      if (end <= start) {
+        const minEnd = new Date(start);
+        minEnd.setDate(minEnd.getDate() + 1);
+        this.bookCheckOut = this.formatDate(minEnd);
+      }
+    } else {
+      this.bookCheckOut = val;
+    }
+  }
+
+  onGuestCountChange(event: Event) {
+    this.bookGuests = parseInt((event.target as HTMLSelectElement).value, 10);
+  }
+
+  navigateToBooking() {
+    const selectedRoom = this.rooms.find(r => r.id === this.selectedRoomId);
+    if (!selectedRoom) return;
+
+    this.bookingService.checkIn.set(this.bookCheckIn);
+    this.bookingService.checkOut.set(this.bookCheckOut);
+    this.bookingService.guestsCount.set(this.bookGuests);
+    this.bookingService.selectedRoom.set(selectedRoom);
+
+    this.ngZone.run(() => {
+      this.router.navigate(['/book']);
+    });
   }
 
   private initScrollAnimations() {
     const gsap = this.gsapService.gsapInstance;
     const ScrollTrigger = this.gsapService.scrollTriggerInstance;
 
-    // 1. Hero text parallax & fadeout on scroll
-    gsap.to('.hero-content', {
+    // Reset camera base positions
+    this.threeService.cameraBasePosition.set(0, 65, 110);
+    this.threeService.cameraBaseTarget.set(0, 25, 0);
+
+    this.masterScrollTimeline = gsap.timeline({
       scrollTrigger: {
-        trigger: '.hero-trigger',
+        trigger: '.scroll-track',
         start: 'top top',
-        end: 'bottom top',
-        scrub: true
-      },
-      y: -80,
-      opacity: 0,
-      ease: 'none'
-    });
+        end: 'bottom bottom',
+        scrub: 1.0,
+        onUpdate: (self) => {
+          // Sync WebGL colors and fog
+          this.threeService.updateEnvironment(self.progress);
+          
+          // Sync day/night theme body classes
+          if (self.progress >= 0.80 && self.progress <= 0.96) {
+            this.themeService.setTheme('night');
+          } else {
+            this.themeService.setTheme('day');
+          }
 
-    // 2. About section reveal
-    gsap.fromTo('.about-reveal', 
-      { opacity: 0, y: 50 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 1.2,
-        ease: 'power3.out',
-        stagger: 0.15,
-        scrollTrigger: {
-          trigger: this.aboutSection.nativeElement,
-          start: 'top 80%'
+          // Sync Web Audio ambient sounds
+          if (self.progress >= 0.80 && self.progress <= 0.96) {
+            this.audioService.updateSoundscape('night');
+          } else {
+            this.audioService.updateSoundscape('day');
+          }
         }
       }
-    );
-
-    // 3. Meet the Host signature draw triggers
-    ScrollTrigger.create({
-      trigger: this.hostSection.nativeElement,
-      start: 'top 65%',
-      onEnter: () => {
-        this.hostSection.nativeElement.classList.add('animate-sig');
-        this.hostSection.nativeElement.classList.add('animate-sweep');
-      }
     });
+    this.masterScrollTrigger = this.masterScrollTimeline.scrollTrigger;
 
-    // 4. Parallax elements
-    const parallaxImages = document.querySelectorAll('.parallax-img');
-    parallaxImages.forEach(img => {
-      this.gsapService.setParallax(img as HTMLElement, -120);
-    });
+    // Scrub timeline duration scale = 10
+    this.masterScrollTimeline.duration(10);
 
-    // 5. Attractions path reveal
-    gsap.fromTo('.attraction-item', 
-      { opacity: 0, x: -30 },
-      {
-        opacity: 1,
-        x: 0,
-        stagger: 0.2,
-        duration: 1.0,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: this.attractionsSection.nativeElement,
-          start: 'top 75%'
-        }
-      }
-    );
+    // 1. Camera track interpolation
+    this.masterScrollTimeline
+      // Scene 1 -> 2
+      .to(this.threeService.cameraBasePosition, { x: -35, y: 45, z: 80, ease: 'sine.inOut' }, 0)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 20, z: -10, ease: 'sine.inOut' }, 0)
+      
+      // Scene 2 -> 3
+      .to(this.threeService.cameraBasePosition, { x: 25, y: 18, z: 35, ease: 'sine.inOut' }, 1.5)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 6, z: 0, ease: 'sine.inOut' }, 1.5)
+
+      // Scene 3 -> 4
+      .to(this.threeService.cameraBasePosition, { x: 8, y: 7.5, z: 18, ease: 'sine.inOut' }, 3.5)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 6.5, z: 0, ease: 'sine.inOut' }, 3.5)
+
+      // Scene 4 -> 5 (Zoom in window)
+      .to(this.threeService.cameraBasePosition, { x: 0, y: 8.5, z: 12, ease: 'power2.in' }, 4.8)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 8.5, z: 0, ease: 'power2.in' }, 4.8)
+      .to(this.threeService.cameraBasePosition, { x: 0, y: 8.5, z: 5, ease: 'power2.out' }, 5.2)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 8.5, z: -5, ease: 'power2.out' }, 5.2)
+
+      // Scene 5 -> 6 (Exits back to forest)
+      .to(this.threeService.cameraBasePosition, { x: -20, y: 15, z: 40, ease: 'sine.inOut' }, 6.5)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 10, z: 0, ease: 'sine.inOut' }, 6.5)
+
+      // Scene 6 -> 7 (Reviews overview)
+      .to(this.threeService.cameraBasePosition, { x: 35, y: 22, z: 60, ease: 'sine.inOut' }, 7.5)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 12, z: 0, ease: 'sine.inOut' }, 7.5)
+
+      // Scene 7 -> 8 (Dusk to Night deck view)
+      .to(this.threeService.cameraBasePosition, { x: 12, y: 8, z: 20, ease: 'sine.inOut' }, 8.4)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 6.5, z: 0, ease: 'sine.inOut' }, 8.4)
+
+      // Scene 8 -> 9 (Booking view)
+      .to(this.threeService.cameraBasePosition, { x: 6, y: 6.8, z: 14, ease: 'sine.inOut' }, 9.0)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 6.5, z: 0, ease: 'sine.inOut' }, 9.0)
+
+      // Scene 9 -> 10 (Final rise to sunrise)
+      .to(this.threeService.cameraBasePosition, { x: 0, y: 60, z: 120, ease: 'sine.inOut' }, 9.6)
+      .to(this.threeService.cameraBaseTarget, { x: 0, y: 12, z: 0, ease: 'sine.inOut' }, 9.6);
+
+    // 2. HTML Layers Transitions
+    this.masterScrollTimeline
+      .set('#scene1', { opacity: 1, pointerEvents: 'auto' }, 0)
+      .set(['#scene2', '#scene3', '#scene4', '#scene5', '#scene6', '#scene7', '#scene8', '#scene9', '#scene10'], { opacity: 0, pointerEvents: 'none' }, 0)
+
+      .to('#scene1', { opacity: 0, duration: 0.8 }, 0.8)
+      
+      .to('#scene2', { opacity: 1, duration: 0.6 }, 1.0)
+      .set('#scene2', { pointerEvents: 'auto' }, 1.0)
+      .to('#scene2', { opacity: 0, duration: 0.6 }, 2.0)
+      .set('#scene2', { pointerEvents: 'none' }, 2.6)
+
+      .to('#scene3', { opacity: 1, duration: 0.6 }, 2.4)
+      .set('#scene3', { pointerEvents: 'auto' }, 2.4)
+      .to('#scene3', { opacity: 0, duration: 0.6 }, 3.4)
+      .set('#scene3', { pointerEvents: 'none' }, 3.9)
+
+      .to('#scene4', { opacity: 1, duration: 0.6 }, 3.7)
+      .set('#scene4', { pointerEvents: 'auto' }, 3.7)
+      .to('#scene4', { opacity: 0, duration: 0.6 }, 4.7)
+      .set('#scene4', { pointerEvents: 'none' }, 5.2)
+
+      .to('#scene5', { opacity: 1, duration: 0.6 }, 5.0)
+      .set('#scene5', { pointerEvents: 'auto' }, 5.0)
+      .call(() => this.toggleCabinVisibility(true), [], 5.0)
+      .call(() => this.toggleCabinVisibility(false), [], 4.99)
+      
+      .to('#scene5', { opacity: 0, duration: 0.6 }, 6.2)
+      .set('#scene5', { pointerEvents: 'none' }, 6.7)
+      .call(() => this.toggleCabinVisibility(false), [], 6.5)
+
+      .to('#scene6', { opacity: 1, duration: 0.6 }, 6.5)
+      .set('#scene6', { pointerEvents: 'auto' }, 6.5)
+      .to('#scene6', { opacity: 0, duration: 0.6 }, 7.2)
+      .set('#scene6', { pointerEvents: 'none' }, 7.7)
+
+      .to('#scene7', { opacity: 1, duration: 0.6 }, 7.5)
+      .set('#scene7', { pointerEvents: 'auto' }, 7.5)
+      .to('#scene7', { opacity: 0, duration: 0.6 }, 8.2)
+      .set('#scene7', { pointerEvents: 'none' }, 8.7)
+
+      .to('#scene8', { opacity: 1, duration: 0.6 }, 8.4)
+      .set('#scene8', { pointerEvents: 'auto' }, 8.4)
+      .to('#scene8', { opacity: 0, duration: 0.6 }, 9.0)
+      .set('#scene8', { pointerEvents: 'none' }, 9.4)
+
+      .to('#scene9', { opacity: 1, duration: 0.6 }, 9.0)
+      .set('#scene9', { pointerEvents: 'auto' }, 9.0)
+      .to('#scene9', { opacity: 0, duration: 0.6 }, 9.6)
+      .set('#scene9', { pointerEvents: 'none' }, 9.8)
+
+      .to('#scene10', { opacity: 1, duration: 0.6 }, 9.7)
+      .set('#scene10', { pointerEvents: 'auto' }, 9.7);
   }
 
-  bookRoom(room: Room) {
-    this.bookingService.resetWizard();
-    this.bookingService.selectedRoom.set(room);
-    this.router.navigate(['/book']);
-  }
-
-  openLightbox(img: string) {
-    this.selectedLightboxImage = img;
-  }
-
-  closeLightbox() {
-    this.selectedLightboxImage = null;
-  }
-
-  scrollToSection(sectionId: string) {
-    const el = document.getElementById(sectionId);
-    if (el) {
-      this.gsapService.scrollTo(el, -40);
+  private toggleCabinVisibility(showInterior: boolean) {
+    if (this.threeService.cabinExterior && this.threeService.cabinInterior) {
+      this.threeService.cabinExterior.visible = !showInterior;
+      this.threeService.cabinInterior.visible = showInterior;
     }
   }
 
+  private initLookAroundListeners() {
+    const handleDown = (clientX: number, clientY: number) => {
+      const progress = this.masterScrollTrigger?.progress || 0;
+      // Allow drag rotation look-around only in Scene 5 (progress 0.48 - 0.67) & no active hotspot
+      if (progress < 0.48 || progress > 0.67 || this.activeHotspot) return;
+
+      this.isDragging = true;
+      this.previousMouse.x = clientX;
+      this.previousMouse.y = clientY;
+    };
+
+    const handleMove = (clientX: number, clientY: number) => {
+      if (!this.isDragging) return;
+
+      const deltaX = clientX - this.previousMouse.x;
+      const deltaY = clientY - this.previousMouse.y;
+
+      this.previousMouse.x = clientX;
+      this.previousMouse.y = clientY;
+
+      // Update looking angles
+      this.yaw += deltaX * 0.003;
+      this.pitch = Math.max(-Math.PI / 4, Math.min(Math.PI / 4, this.pitch + deltaY * 0.003));
+
+      // Calculate look direction offset
+      const targetOffset = new THREE.Vector3(
+        Math.sin(this.yaw) * Math.cos(this.pitch),
+        Math.sin(this.pitch),
+        -Math.cos(this.yaw) * Math.cos(this.pitch)
+      );
+
+      this.threeService.cameraBaseTarget.copy(this.threeService.cameraBasePosition).addScaledVector(targetOffset, 10);
+    };
+
+    const handleUp = () => {
+      this.isDragging = false;
+    };
+
+    // Bind event listeners outside Angular change detection zone
+    window.addEventListener('mousedown', (e) => handleDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', handleUp);
+    
+    window.addEventListener('touchstart', (e) => handleDown(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+    window.addEventListener('touchmove', (e) => handleMove(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+    window.addEventListener('touchend', handleUp);
+  }
+
+  private startProjectionLoop() {
+    const tick = () => {
+      this.projectHotspots();
+      this.projectionFrameId = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  private projectHotspots() {
+    const three = this.threeService;
+    if (!three || !three['camera'] || !three.cabinInterior || !three.cabinInterior.visible) {
+      this.hotspotBedPos = null;
+      this.hotspotFireplacePos = null;
+      this.hotspotWindowPos = null;
+      return;
+    }
+
+    const camera = three['camera'];
+    const tempV = new THREE.Vector3();
+
+    // 1. Bed Hotspot
+    tempV.copy(this.bed3D).project(camera);
+    this.hotspotBedPos = {
+      x: (tempV.x * 0.5 + 0.5) * 100,
+      y: (tempV.y * -0.5 + 0.5) * 100
+    };
+
+    // 2. Fireplace Hotspot
+    tempV.copy(this.fireplace3D).project(camera);
+    this.hotspotFireplacePos = {
+      x: (tempV.x * 0.5 + 0.5) * 100,
+      y: (tempV.y * -0.5 + 0.5) * 100
+    };
+
+    // 3. Window View Hotspot
+    tempV.copy(this.window3D).project(camera);
+    this.hotspotWindowPos = {
+      x: (tempV.x * 0.5 + 0.5) * 100,
+      y: (tempV.y * -0.5 + 0.5) * 100
+    };
+  }
+
+  selectHotspot(type: 'bed' | 'fireplace' | 'window') {
+    this.activeHotspot = type;
+    
+    // Save current scroll camera base values
+    this.savedCameraPos.copy(this.threeService.cameraBasePosition);
+    this.savedCameraTarget.copy(this.threeService.cameraBaseTarget);
+
+    // Lock scrolling
+    this.gsapService.getLenis()?.stop();
+
+    let targetPos = new THREE.Vector3();
+    let targetLook = new THREE.Vector3();
+
+    if (type === 'bed') {
+      targetPos.set(0.5, 7.8, 4.0);
+      targetLook.set(3.2, 1.5, 1.2);
+    } else if (type === 'fireplace') {
+      targetPos.set(-1.5, 7.2, 1.0);
+      targetLook.set(-4.2, 1.6, -1.0);
+    } else if (type === 'window') {
+      targetPos.set(0.0, 7.8, -1.0);
+      targetLook.set(0.0, 7.8, 8.0);
+    }
+
+    // Animate camera to focus on the active detail element
+    const gsap = this.gsapService.gsapInstance;
+    gsap.to(this.threeService.cameraBasePosition, {
+      x: targetPos.x,
+      y: targetPos.y,
+      z: targetPos.z,
+      duration: 1.5,
+      ease: 'power3.out'
+    });
+    
+    gsap.to(this.threeService.cameraBaseTarget, {
+      x: targetLook.x,
+      y: targetLook.y,
+      z: targetLook.z,
+      duration: 1.5,
+      ease: 'power3.out'
+    });
+  }
+
+  deselectHotspot() {
+    if (!this.activeHotspot) return;
+    this.activeHotspot = null;
+
+    // Unlock scrolling
+    this.gsapService.getLenis()?.start();
+
+    // Restore scroll position camera targets
+    const gsap = this.gsapService.gsapInstance;
+    gsap.to(this.threeService.cameraBasePosition, {
+      x: this.savedCameraPos.x,
+      y: this.savedCameraPos.y,
+      z: this.savedCameraPos.z,
+      duration: 1.2,
+      ease: 'power2.out'
+    });
+    
+    gsap.to(this.threeService.cameraBaseTarget, {
+      x: this.savedCameraTarget.x,
+      y: this.savedCameraTarget.y,
+      z: this.savedCameraTarget.z,
+      duration: 1.2,
+      ease: 'power2.out'
+    });
+  }
+
+  scrollToScene(progress: number) {
+    const track = document.querySelector('.scroll-track');
+    if (!track) return;
+    const scrollHeight = track.clientHeight - window.innerHeight;
+    const targetScroll = progress * scrollHeight;
+    this.gsapService.scrollTo(targetScroll);
+  }
+
   ngOnDestroy() {
-    // ScrollTrigger will be cleaned up globally by GsapService
+    if (isPlatformBrowser(this.platformId)) {
+      this.threeService.isHomeJourneyActive = false;
+      
+      // Stop hotspot coordinate projection loops
+      if (this.projectionFrameId) {
+        cancelAnimationFrame(this.projectionFrameId);
+      }
+
+      // Destroy ScrollTrigger instance
+      if (this.masterScrollTimeline) {
+        this.masterScrollTimeline.scrollTrigger?.kill();
+        this.masterScrollTimeline.kill();
+      }
+
+      // Ensure scrolling is left active
+      this.gsapService.getLenis()?.start();
+    }
   }
 }
