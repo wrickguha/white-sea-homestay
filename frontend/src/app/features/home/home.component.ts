@@ -46,23 +46,15 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     { name: 'Rohit & Neha', loc: 'Delhi', text: 'Cozy fireplace, warm hospitality, and pure silence. The Misty Attic room is perfect for couples. We will definitely come back!', image: 'assets/images/rooms/cottage-1.jpg' }
   ];
 
-  // Hotspots projected 2D coordinates (null when not visible)
-  hotspotBedPos: { x: number, y: number } | null = null;
-  hotspotFireplacePos: { x: number, y: number } | null = null;
-  hotspotWindowPos: { x: number, y: number } | null = null;
-
-  activeHotspot: 'bed' | 'fireplace' | 'window' | null = null;
+  selectedRoomIndex = 1; // 0: Pine View, 1: Misty Attic, 2: Forest Cottage
+  projectedHotspots: any[] = [];
+  activeHotspotObj: any = null;
 
   // Local booking form states
   bookCheckIn = '';
   bookCheckOut = '';
   bookGuests = 1;
   selectedRoomId = '';
-
-  // 3D coordinates for projection in room space
-  private bed3D = new THREE.Vector3(3.2, 1.25, 1.2);
-  private fireplace3D = new THREE.Vector3(-4.2, 1.25, -1.0);
-  private window3D = new THREE.Vector3(0, 6.1, 5.0);
 
   // Saved camera state for restoring after hotspot exploration
   private savedCameraPos = new THREE.Vector3();
@@ -326,7 +318,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     const handleDown = (clientX: number, clientY: number) => {
       const progress = this.masterScrollTrigger?.progress || 0;
       // Allow drag rotation look-around only in Scene 5 (progress 0.48 - 0.67) & no active hotspot
-      if (progress < 0.48 || progress > 0.67 || this.activeHotspot) return;
+      if (progress < 0.48 || progress > 0.67 || this.activeHotspotObj) return;
 
       this.isDragging = true;
       this.previousMouse.x = clientX;
@@ -378,65 +370,151 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     tick();
   }
 
+  get roomHotspots() {
+    if (this.selectedRoomIndex === 0) {
+      // Pine View Suite
+      return [
+        { id: 'deck', name: 'Private Balcony Deck', desc: 'Step out onto the warm pine timber deck to watch rolling clouds and valleys.', pos: new THREE.Vector3(4.0, 0.8, 9.5) },
+        { id: 'view', name: 'Himalayan Ridge View', desc: 'Direct, unobstructed sunrise view of the snow-capped Kanchenjunga peaks.', pos: new THREE.Vector3(0.0, 5.0, 15.0) }
+      ];
+    } else if (this.selectedRoomIndex === 1) {
+      // Misty Attic Room
+      return [
+        { id: 'bed', name: 'Plush Queen Bed', desc: 'Cozy queen-size bed placed right beneath the A-frame skylights.', pos: new THREE.Vector3(3.2, 1.25, 1.2) },
+        { id: 'fireplace', name: 'Stone Fireplace', desc: 'Cozy fireplace built from river bed stone logs.', pos: new THREE.Vector3(-4.2, 1.25, -1.0) },
+        { id: 'window', name: 'Skylight Ceiling', desc: 'Large glass skylights to fall asleep under stars and wake up with mist.', pos: new THREE.Vector3(0, 6.1, 5.0) }
+      ];
+    } else {
+      // Forest Canopy Cottage
+      return [
+        { id: 'garden', name: 'Private Forest Garden', desc: 'Secluded cottage gardens filled with wild mountain orchids and hydrangeas.', pos: new THREE.Vector3(-10.0, 0.5, 14.0) },
+        { id: 'firepit', name: 'Outdoor Fire Pit', desc: 'Stone fire pit designed for warm family bonfires under the pines.', pos: new THREE.Vector3(-5.0, 0.25, 9.8) }
+      ];
+    }
+  }
+
+  selectRoomExplore(index: number) {
+    this.selectedRoomIndex = index;
+    this.activeHotspotObj = null;
+
+    // Lock scrolling for focused exploration
+    this.gsapService.getLenis()?.stop();
+
+    let targetPos = new THREE.Vector3();
+    let targetLook = new THREE.Vector3();
+
+    if (index === 0) {
+      // Pine View Suite balcony
+      targetPos.set(8.0, 4.0, 16.0);
+      targetLook.set(0, 3.0, 8.0);
+      this.toggleCabinVisibility(false);
+    } else if (index === 1) {
+      // Misty Attic Room interior
+      targetPos.set(0.0, 8.5, 5.0);
+      targetLook.set(0.0, 8.5, -5.0);
+      this.toggleCabinVisibility(true);
+    } else {
+      // Forest Canopy Cottage garden
+      targetPos.set(-11.0, 4.5, 18.0);
+      targetLook.set(-5.0, 0.5, 9.8);
+      this.toggleCabinVisibility(false);
+    }
+
+    // Save camera base state so we know where to restore
+    this.savedCameraPos.copy(targetPos);
+    this.savedCameraTarget.copy(targetLook);
+
+    const gsap = this.gsapService.gsapInstance;
+    gsap.to(this.threeService.cameraBasePosition, {
+      x: targetPos.x,
+      y: targetPos.y,
+      z: targetPos.z,
+      duration: 1.2,
+      ease: 'power2.out'
+    });
+    
+    gsap.to(this.threeService.cameraBaseTarget, {
+      x: targetLook.x,
+      y: targetLook.y,
+      z: targetLook.z,
+      duration: 1.2,
+      ease: 'power2.out'
+    });
+  }
+
+  resumeJourney() {
+    this.activeHotspotObj = null;
+    this.gsapService.getLenis()?.start();
+    
+    // Refresh ScrollTrigger to update camera position from current scroll
+    const scrollTrigger = this.masterScrollTrigger;
+    if (scrollTrigger) {
+      scrollTrigger.update();
+    }
+  }
+
   private projectHotspots() {
     const three = this.threeService;
-    if (!three || !three['camera'] || !three.cabinInterior || !three.cabinInterior.visible) {
-      this.hotspotBedPos = null;
-      this.hotspotFireplacePos = null;
-      this.hotspotWindowPos = null;
+    if (!three || !three['camera']) {
+      this.projectedHotspots = [];
+      return;
+    }
+
+    // Project coordinates only when in room exploration phase (Scene 5 overlay is active)
+    const progress = this.masterScrollTrigger?.progress || 0;
+    if (progress < 0.47 || progress > 0.68) {
+      this.projectedHotspots = [];
       return;
     }
 
     const camera = three['camera'];
     const tempV = new THREE.Vector3();
 
-    // 1. Bed Hotspot
-    tempV.copy(this.bed3D).project(camera);
-    this.hotspotBedPos = {
-      x: (tempV.x * 0.5 + 0.5) * 100,
-      y: (tempV.y * -0.5 + 0.5) * 100
-    };
-
-    // 2. Fireplace Hotspot
-    tempV.copy(this.fireplace3D).project(camera);
-    this.hotspotFireplacePos = {
-      x: (tempV.x * 0.5 + 0.5) * 100,
-      y: (tempV.y * -0.5 + 0.5) * 100
-    };
-
-    // 3. Window View Hotspot
-    tempV.copy(this.window3D).project(camera);
-    this.hotspotWindowPos = {
-      x: (tempV.x * 0.5 + 0.5) * 100,
-      y: (tempV.y * -0.5 + 0.5) * 100
-    };
+    this.projectedHotspots = this.roomHotspots.map(h => {
+      tempV.copy(h.pos).project(camera);
+      return {
+        id: h.id,
+        name: h.name,
+        desc: h.desc,
+        x: (tempV.x * 0.5 + 0.5) * 100,
+        y: (tempV.y * -0.5 + 0.5) * 100
+      };
+    });
   }
 
-  selectHotspot(type: 'bed' | 'fireplace' | 'window') {
-    this.activeHotspot = type;
+  selectHotspot(h: any) {
+    this.activeHotspotObj = h;
     
-    // Save current scroll camera base values
+    // Save current base values
     this.savedCameraPos.copy(this.threeService.cameraBasePosition);
     this.savedCameraTarget.copy(this.threeService.cameraBaseTarget);
-
-    // Lock scrolling
-    this.gsapService.getLenis()?.stop();
 
     let targetPos = new THREE.Vector3();
     let targetLook = new THREE.Vector3();
 
-    if (type === 'bed') {
+    if (h.id === 'deck') {
+      targetPos.set(6.0, 3.0, 13.0);
+      targetLook.set(4.0, 0.8, 9.8);
+    } else if (h.id === 'view') {
+      targetPos.set(0.0, 4.5, 12.0);
+      targetLook.set(0.0, 5.0, 28.0);
+    } else if (h.id === 'bed') {
       targetPos.set(0.5, 7.8, 4.0);
       targetLook.set(3.2, 1.5, 1.2);
-    } else if (type === 'fireplace') {
+    } else if (h.id === 'fireplace') {
       targetPos.set(-1.5, 7.2, 1.0);
       targetLook.set(-4.2, 1.6, -1.0);
-    } else if (type === 'window') {
+    } else if (h.id === 'window') {
       targetPos.set(0.0, 7.8, -1.0);
       targetLook.set(0.0, 7.8, 8.0);
+    } else if (h.id === 'garden') {
+      targetPos.set(-9.0, 3.0, 16.0);
+      targetLook.set(-10.0, 0.5, 14.0);
+    } else if (h.id === 'firepit') {
+      targetPos.set(-6.5, 2.5, 13.0);
+      targetLook.set(-5.0, 0.25, 9.8);
     }
 
-    // Animate camera to focus on the active detail element
     const gsap = this.gsapService.gsapInstance;
     gsap.to(this.threeService.cameraBasePosition, {
       x: targetPos.x,
@@ -456,13 +534,9 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   deselectHotspot() {
-    if (!this.activeHotspot) return;
-    this.activeHotspot = null;
+    if (!this.activeHotspotObj) return;
+    this.activeHotspotObj = null;
 
-    // Unlock scrolling
-    this.gsapService.getLenis()?.start();
-
-    // Restore scroll position camera targets
     const gsap = this.gsapService.gsapInstance;
     gsap.to(this.threeService.cameraBasePosition, {
       x: this.savedCameraPos.x,

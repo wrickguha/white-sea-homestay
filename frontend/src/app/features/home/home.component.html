@@ -122,96 +122,132 @@
     <!-- ---------------------------------------------------- -->
     <!-- SCENE 5: EXPLORE THE PROPERTY (5.0 - 6.7)             -->
     <!-- ---------------------------------------------------- -->
-    <div id="scene5" class="scene-overlay absolute inset-0 w-full h-full flex flex-col items-center justify-between p-6 z-20">
+    <div id="scene5" class="scene-overlay absolute inset-0 w-full h-full flex flex-col justify-between p-6 z-20 pointer-events-none">
       
-      <!-- Scene Title -->
-      <div class="text-center mt-6">
-        <span class="text-[10px] uppercase tracking-[0.3em] text-gold-500 font-bold mb-1 block">Interior Discovery</span>
-        <h2 class="text-2xl md:text-4xl font-serif text-forest-950 dark:text-cream-100">Step Inside The Sanctuary</h2>
-        <p class="text-[9px] uppercase tracking-widest text-forest-700/60 dark:text-cream-200/50 mt-1">
-          Drag to look around 360° • Click hotspots to examine details
-        </p>
+      <!-- Top header -->
+      <div class="text-center mt-4">
+        <span class="text-[9px] uppercase tracking-[0.3em] text-gold-500 font-bold mb-0.5 block">Interior Discovery</span>
+        <h2 class="text-xl md:text-3xl font-serif text-forest-950 dark:text-cream-100">Step Inside The Sanctuary</h2>
       </div>
 
       <!-- INTERACTIVE HOTSPOTS (PROJECTED VIA JS) -->
       <div class="absolute inset-0 w-full h-full pointer-events-none">
-        
-        <!-- Hotspot 1: Bed -->
         <button 
-          *ngIf="hotspotBedPos"
-          (click)="selectHotspot('bed')"
-          [style.left.%]="hotspotBedPos.x"
-          [style.top.%]="hotspotBedPos.y"
+          *ngFor="let h of projectedHotspots"
+          (click)="selectHotspot(h)"
+          [style.left.%]="h.x"
+          [style.top.%]="h.y"
           class="absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full border border-gold-400 bg-forest-950/70 text-cream-100 flex items-center justify-center hover:scale-125 hover:bg-gold-500 transition-all duration-300 pointer-events-auto shadow-lg"
-          title="Examine Luxury Bed"
+          [title]="h.name"
         >
           <span class="absolute inset-0 rounded-full border border-gold-400 animate-ping"></span>
           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
-          </svg>
-        </button>
-
-        <!-- Hotspot 2: Fireplace -->
-        <button 
-          *ngIf="hotspotFireplacePos"
-          (click)="selectHotspot('fireplace')"
-          [style.left.%]="hotspotFireplacePos.x"
-          [style.top.%]="hotspotFireplacePos.y"
-          class="absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full border border-gold-400 bg-forest-950/70 text-cream-100 flex items-center justify-center hover:scale-125 hover:bg-gold-500 transition-all duration-300 pointer-events-auto shadow-lg"
-          title="Examine Fireplace"
-        >
-          <span class="absolute inset-0 rounded-full border border-gold-400 animate-ping"></span>
-          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-          </svg>
-        </button>
-
-        <!-- Hotspot 3: Attic Window -->
-        <button 
-          *ngIf="hotspotWindowPos"
-          (click)="selectHotspot('window')"
-          [style.left.%]="hotspotWindowPos.x"
-          [style.top.%]="hotspotWindowPos.y"
-          class="absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full border border-gold-400 bg-forest-950/70 text-cream-100 flex items-center justify-center hover:scale-125 hover:bg-gold-500 transition-all duration-300 pointer-events-auto shadow-lg"
-          title="Examine Forest View"
-        >
-          <span class="absolute inset-0 rounded-full border border-gold-400 animate-ping"></span>
-          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
           </svg>
         </button>
       </div>
 
-      <!-- HOTSPOT OVERLAY DETAIL PANELS -->
-      <div 
-        *ngIf="activeHotspot" 
-        class="w-full max-w-sm p-6 rounded-2xl glass-panel border border-forest-950/10 dark:border-white/5 shadow-2xl pointer-events-auto flex flex-col gap-3 text-left mb-20 animate-fade-in"
-      >
-        <div class="flex justify-between items-center">
-          <h3 class="text-lg font-serif font-medium text-forest-950 dark:text-cream-100">
-            {{ activeHotspot === 'bed' ? 'The King-Size Luxury Bed' : activeHotspot === 'fireplace' ? 'Cozy Stone Fireplace' : 'Attic Forest Window' }}
-          </h3>
-          <button (click)="deselectHotspot()" class="text-gold-400 hover:text-gold-500 font-sans text-xs">Close</button>
+      <!-- Main Layout: Grid of Left (Room switch) and Right (Room details) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 w-full max-w-7xl mx-auto items-end mb-12 px-4 pointer-events-none">
+        
+        <!-- LEFT COLUMN: ROOM SELECTOR TABS -->
+        <div class="md:col-span-3 flex flex-col gap-3 pointer-events-auto">
+          <span class="text-[8px] uppercase tracking-wider text-forest-800 dark:text-cream-200/60 font-bold">Select Category</span>
+          <div 
+            *ngFor="let room of rooms; let idx = index" 
+            [ngClass]="selectedRoomIndex === idx ? 'border-gold-400 bg-gold-400/10' : 'border-forest-950/10 dark:border-white/10 bg-forest-950/5 dark:bg-white/5'"
+            (click)="selectRoomExplore(idx)"
+            class="border rounded-xl p-4 cursor-pointer hover:border-gold-400 transition-all duration-300 text-left flex flex-col gap-1 backdrop-blur-sm"
+          >
+            <h4 class="text-xs font-serif font-bold text-forest-950 dark:text-cream-100">{{ room.name }}</h4>
+            <div class="flex justify-between items-center text-[9px] text-gold-400 mt-1">
+              <span>₹{{ room.pricePerNight }}<span class="text-[7px] text-forest-700/60 dark:text-cream-200/40">/night</span></span>
+              <span class="text-[7px] font-sans uppercase text-forest-850/60 dark:text-cream-200/50">{{ room.viewType.split(' ')[0] }}</span>
+            </div>
+          </div>
         </div>
-        
-        <p class="text-xs font-light leading-relaxed text-forest-800/80 dark:text-cream-200/80">
-          <span *ngIf="activeHotspot === 'bed'">Dressed in local organic cotton sheets, a handwoven wool throw, and premium orthopaedic pillows. Wake up to direct sunrise views pouring through the rafters.</span>
-          <span *ngIf="activeHotspot === 'fireplace'">Built using local river bed stones. Prakash stack dry pine cones and oak log logs for an aromatic, cozy fire on misty Kurseong nights.</span>
-          <span *ngIf="activeHotspot === 'window'">Expansive A-frame glass panels looking out directly onto towering Cryptomeria pine trees and valleys shrouded in shifting rolls of white clouds.</span>
-        </p>
 
-        <button 
-          (click)="deselectHotspot()"
-          class="w-full py-2 rounded-lg bg-forest-950 text-cream-100 dark:bg-gold-500 hover:bg-gold-500 dark:hover:bg-cream-100 dark:hover:text-forest-950 text-[9px] uppercase tracking-widest font-semibold transition-all duration-300"
+        <!-- CENTER AREA: ACTIVE HOTSPOT DETAIL PANEL -->
+        <div class="md:col-span-5 flex justify-center items-center pointer-events-none min-h-[100px]">
+          <div 
+            *ngIf="activeHotspotObj" 
+            class="w-full max-w-xs p-5 rounded-2xl glass-panel border border-forest-950/10 dark:border-white/5 shadow-2xl pointer-events-auto flex flex-col gap-2 text-left animate-fade-in mb-8"
+          >
+            <div class="flex justify-between items-center">
+              <h3 class="text-xs font-serif font-bold text-forest-950 dark:text-cream-100">{{ activeHotspotObj.name }}</h3>
+              <button (click)="deselectHotspot()" class="text-gold-400 hover:text-gold-500 font-sans text-[10px]">✕</button>
+            </div>
+            <p class="text-[10px] font-light leading-relaxed text-forest-800/80 dark:text-cream-200/85">
+              {{ activeHotspotObj.desc }}
+            </p>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: CHOSEN ROOM DETAILS PANEL -->
+        <div 
+          *ngIf="rooms.length > 0" 
+          class="md:col-span-4 p-5 rounded-3xl glass-panel border border-forest-950/10 dark:border-white/5 shadow-2xl pointer-events-auto flex flex-col gap-3 text-left max-h-[62vh] overflow-y-auto"
         >
-          Return to Room
-        </button>
+          <!-- Room Image -->
+          <div class="h-[120px] w-full rounded-2xl overflow-hidden relative border border-forest-950/5 dark:border-white/5 shadow-md flex-shrink-0">
+            <img [src]="rooms[selectedRoomIndex].images[0]" [alt]="rooms[selectedRoomIndex].name" class="w-full h-full object-cover">
+            <span class="absolute top-2 left-2 text-[8px] uppercase tracking-widest font-semibold bg-forest-950/80 text-cream-100 px-2.5 py-0.5 rounded-full">
+              {{ rooms[selectedRoomIndex].viewType }}
+            </span>
+          </div>
+
+          <!-- Room Title -->
+          <div class="flex justify-between items-start mt-1">
+            <div>
+              <h3 class="text-sm font-serif font-bold text-forest-950 dark:text-cream-100 leading-tight">
+                {{ rooms[selectedRoomIndex].name }}
+              </h3>
+            </div>
+            <div class="text-right">
+              <span class="text-[9px] text-forest-700/60 dark:text-cream-300/40 block">Per Night</span>
+              <span class="text-sm font-serif text-gold-400 font-bold">₹{{ rooms[selectedRoomIndex].pricePerNight }}</span>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <p class="text-[10px] font-light leading-relaxed text-forest-800/80 dark:text-cream-200/75 line-clamp-3">
+            {{ rooms[selectedRoomIndex].description }}
+          </p>
+
+          <!-- Facilities Grid -->
+          <div class="flex flex-col gap-1.5 pt-2 border-t border-forest-950/5 dark:border-white/5">
+            <span class="text-[8px] uppercase tracking-wider text-forest-800 dark:text-cream-200/60 font-bold">Room Facilities</span>
+            <div class="grid grid-cols-2 gap-2">
+              <div 
+                *ngFor="let facility of rooms[selectedRoomIndex].amenities" 
+                class="flex items-center gap-1.5 text-[9px] text-forest-800/80 dark:text-cream-200/70"
+              >
+                <span class="w-1 h-1 bg-gold-400 transform rotate-45 flex-shrink-0"></span>
+                <span class="truncate" [title]="facility">{{ facility }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CTAs -->
+          <div class="grid grid-cols-2 gap-3 pt-3 border-t border-forest-950/5 dark:border-white/5">
+            <button 
+              (click)="navigateToBooking()"
+              class="py-2.5 rounded-xl bg-forest-950 text-cream-100 dark:bg-gold-500 hover:bg-gold-500 dark:hover:bg-cream-100 dark:hover:text-forest-950 text-[9px] uppercase tracking-widest font-bold transition-all duration-300 shadow-md"
+            >
+              Book Room
+            </button>
+            <button 
+              (click)="resumeJourney()"
+              class="py-2.5 rounded-xl border border-forest-950/20 dark:border-white/10 text-forest-850 dark:text-cream-200 hover:bg-forest-950/5 dark:hover:bg-white/5 text-[9px] uppercase tracking-widest font-semibold transition-all duration-300"
+            >
+              Resume Scroll
+            </button>
+          </div>
+        </div>
+
       </div>
 
-      <!-- Guide bottom prompt -->
-      <div *ngIf="!activeHotspot" class="mb-10 text-center">
-        <span class="text-[9px] uppercase tracking-[0.25em] text-forest-800/60 dark:text-cream-200/50">Scroll to continue path</span>
-      </div>
     </div>
 
     <!-- ---------------------------------------------------- -->
