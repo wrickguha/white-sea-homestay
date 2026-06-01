@@ -41,9 +41,9 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   ];
 
   testimonials = [
-    { name: 'Aarav Mehta', loc: 'Mumbai', text: 'Staying at White Sea was a dream. Waking up to the mist flowing into the pine trees from the balcony was therapeutic. The hospitality felt like family.' },
-    { name: 'Sarah Jenkins', loc: 'United Kingdom', text: 'Absolute luxury in the lap of nature. The room design was gorgeous, the home-cooked local thali was delicious, and the host’s secret guide was excellent.' },
-    { name: 'Rohit & Neha', loc: 'Delhi', text: 'Cozy fireplace, warm hospitality, and pure silence. The Misty Attic room is perfect for couples. We will definitely come back!' }
+    { name: 'Aarav Mehta', loc: 'Mumbai', text: 'Staying at White Sea was a dream. Waking up to the mist flowing into the pine trees from the balcony was therapeutic. The hospitality felt like family.', image: 'assets/images/rooms/pine-suite-1.jpg' },
+    { name: 'Sarah Jenkins', loc: 'United Kingdom', text: 'Absolute luxury in the lap of nature. The room design was gorgeous, the home-cooked local thali was delicious, and the host’s secret guide was excellent.', image: 'assets/images/rooms/attic-1.jpg' },
+    { name: 'Rohit & Neha', loc: 'Delhi', text: 'Cozy fireplace, warm hospitality, and pure silence. The Misty Attic room is perfect for couples. We will definitely come back!', image: 'assets/images/rooms/cottage-1.jpg' }
   ];
 
   // Hotspots projected 2D coordinates (null when not visible)

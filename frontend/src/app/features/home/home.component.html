@@ -82,30 +82,39 @@
     <!-- ---------------------------------------------------- -->
     <!-- SCENE 4: MEET THE HOST (3.7 - 5.2)                   -->
     <!-- ---------------------------------------------------- -->
-    <div id="scene4" class="scene-overlay absolute inset-0 w-full h-full flex items-center justify-start p-6 md:p-16 z-20">
-      <div class="w-full max-w-xl p-8 rounded-3xl glass-panel border border-forest-950/10 dark:border-white/5 shadow-2xl pointer-events-auto flex flex-col gap-4 text-left">
-        <span class="text-[10px] uppercase tracking-[0.3em] text-gold-500 font-bold">The Host's Heritage</span>
-        <h2 class="text-2xl md:text-4xl font-serif font-medium text-forest-950 dark:text-cream-100 leading-tight">
-          Meet The Heart Behind White Sea
-        </h2>
-        
-        <p class="text-xs md:text-sm font-light leading-relaxed text-forest-800/80 dark:text-cream-200/80">
-          "I was born in these hills, and after spending a decade working in the bustle of metropolitan cities, I realized that the true luxury of our time is silence. I returned to Dow Hill to build White Sea—a place where people can disconnect from calendars and reconnect with themselves."
-        </p>
-        
-        <p class="text-xs md:text-sm font-light leading-relaxed text-forest-800/80 dark:text-cream-200/80">
-          Whether preparing our signature fire-roasted thali, setting up the evening bonfire, or mapping out secret walking paths, I want your experience to be warm, real, and memorable.
-        </p>
+    <div id="scene4" class="scene-overlay absolute inset-0 w-full h-full flex items-center justify-center p-6 md:p-16 z-20">
+      <div class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-12 gap-8 p-6 md:p-8 rounded-3xl glass-panel border border-forest-950/10 dark:border-white/5 shadow-2xl pointer-events-auto items-center">
+        <!-- Host Image Section -->
+        <div class="md:col-span-5 h-[200px] md:h-[350px] w-full rounded-2xl overflow-hidden shadow-lg border border-forest-950/5 dark:border-white/5 relative">
+          <img src="assets/images/host.jpg" alt="Prakash Thapa" class="w-full h-full object-cover filter sepia-[15%]">
+          <div class="absolute inset-0 bg-gradient-to-t from-forest-950/20 via-transparent to-transparent"></div>
+        </div>
 
-        <div class="flex items-center gap-6 mt-4">
-          <div>
-            <div class="text-sm font-serif text-gold-500">Prakash Thapa</div>
-            <div class="text-[8px] uppercase tracking-widest text-forest-600/60 dark:text-cream-300/40">Founder & Host</div>
+        <!-- Text content -->
+        <div class="md:col-span-7 flex flex-col gap-4 text-left">
+          <span class="text-[10px] uppercase tracking-[0.3em] text-gold-500 font-bold">The Host's Heritage</span>
+          <h2 class="text-2xl md:text-4xl font-serif font-medium text-forest-950 dark:text-cream-100 leading-tight">
+            Meet The Heart Behind White Sea
+          </h2>
+          
+          <p class="text-xs md:text-sm font-light leading-relaxed text-forest-800/80 dark:text-cream-200/80">
+            "I was born in these hills, and after spending a decade working in the bustle of metropolitan cities, I realized that the true luxury of our time is silence. I returned to Dow Hill to build White Sea—a place where people can disconnect from calendars and reconnect with themselves."
+          </p>
+          
+          <p class="text-xs md:text-sm font-light leading-relaxed text-forest-800/80 dark:text-cream-200/80">
+            Whether preparing our signature fire-roasted thali, setting up the evening bonfire, or mapping out secret walking paths, I want your experience to be warm, real, and memorable.
+          </p>
+
+          <div class="flex items-center gap-6 mt-2">
+            <div>
+              <div class="text-sm font-serif text-gold-500">Prakash Thapa</div>
+              <div class="text-[8px] uppercase tracking-widest text-forest-600/60 dark:text-cream-300/40">Founder & Host</div>
+            </div>
+            <!-- Handwriting Signature SVG -->
+            <svg class="w-28 h-10 text-gold-500 opacity-80" viewBox="0 0 150 50">
+              <path d="M15 35 C 30 15, 45 5, 55 25 C 65 45, 75 10, 85 20 C 95 30, 110 35, 130 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           </div>
-          <!-- Handwriting Signature SVG -->
-          <svg class="w-28 h-10 text-gold-500 opacity-80" viewBox="0 0 150 50">
-            <path d="M15 35 C 30 15, 45 5, 55 25 C 65 45, 75 10, 85 20 C 95 30, 110 35, 130 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
         </div>
       </div>
     </div>
@@ -241,17 +250,22 @@
 
         <!-- FLOATING MEMORY CARD LAYOUT -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-3xl">
-          <div *ngFor="let t of testimonials; let idx = index" class="glass-card p-6 rounded-2xl flex flex-col gap-4 text-left shadow-lg transform hover:-translate-y-2 transition-all duration-300">
+          <div *ngFor="let t of testimonials; let idx = index" class="glass-card p-4 rounded-2xl flex flex-col gap-3 text-left shadow-lg transform hover:-translate-y-2 transition-all duration-300">
+            <!-- Testimonial Image -->
+            <div class="h-[120px] w-full rounded-xl overflow-hidden mb-1 relative border border-forest-950/5 dark:border-white/5">
+              <img [src]="t.image" [alt]="t.name" class="w-full h-full object-cover">
+            </div>
+
             <div class="flex gap-1 text-gold-400">
               <svg *ngFor="let s of [1,2,3,4,5]" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
             </div>
             
-            <p class="text-xs font-light italic leading-relaxed text-forest-800/80 dark:text-cream-200/80">
+            <p class="text-[11px] font-light italic leading-relaxed text-forest-800/80 dark:text-cream-200/80 line-clamp-4">
               "{{ t.text }}"
             </p>
             
-            <div class="mt-auto border-t border-forest-950/5 dark:border-white/5 pt-3">
-              <div class="text-xs font-semibold text-forest-950 dark:text-cream-100">{{ t.name }}</div>
+            <div class="mt-auto border-t border-forest-950/5 dark:border-white/5 pt-2">
+              <div class="text-[11px] font-semibold text-forest-950 dark:text-cream-100">{{ t.name }}</div>
               <div class="text-[9px] uppercase tracking-widest text-forest-600/50 dark:text-cream-300/40 mt-0.5">{{ t.loc }}</div>
             </div>
           </div>
