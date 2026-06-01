@@ -1,5 +1,6 @@
 import { Component, ElementRef, ViewChild, AfterViewInit, OnDestroy, PLATFORM_ID, Inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { Router } from '@angular/router';
 import { ThreeService } from './core/services/three.service';
 import { GsapService } from './core/services/gsap.service';
 
@@ -16,6 +17,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   constructor(
     private threeService: ThreeService,
     private gsapService: GsapService,
+    private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object
   ) {
     this.isBrowser = isPlatformBrowser(this.platformId);
@@ -38,6 +40,9 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       const element = document.getElementById(sectionId);
       if (element) {
         this.gsapService.scrollTo(element, -40);
+      } else {
+        // Redirection with fragment if we are on another page (e.g. /book or /concierge)
+        this.router.navigate(['/'], { fragment: sectionId });
       }
     }
   }

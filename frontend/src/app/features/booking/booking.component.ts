@@ -52,7 +52,7 @@ export class BookingComponent implements OnInit {
 
     // Reset scroll to top
     if (isPlatformBrowser(this.platformId)) {
-      this.gsapService.scrollTo('app-root', 0);
+      this.gsapService.scrollTo(0);
     }
   }
 

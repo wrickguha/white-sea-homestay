@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, ElementRef, ViewChild, AfterViewInit, PLATFORM_ID, Inject, NgZone } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { BookingService, Room } from '../../core/services/booking.service';
 import { GsapService } from '../../core/services/gsap.service';
 import { MagneticDirective } from '../../shared/directives/magnetic.directive';
@@ -87,6 +87,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     private bookingService: BookingService,
     private gsapService: GsapService,
     private router: Router,
+    private route: ActivatedRoute,
     @Inject(PLATFORM_ID) private platformId: Object,
     private ngZone: NgZone
   ) {}
@@ -106,6 +107,18 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (isPlatformBrowser(this.platformId)) {
       this.ngZone.runOutsideAngular(() => {
         this.initScrollAnimations();
+      });
+
+      // Handle fragment scrolling when arriving from other pages
+      this.route.fragment.subscribe(frag => {
+        if (frag) {
+          setTimeout(() => {
+            const el = document.getElementById(frag);
+            if (el) {
+              this.gsapService.scrollTo(el, -40);
+            }
+          }, 300);
+        }
       });
     }
   }

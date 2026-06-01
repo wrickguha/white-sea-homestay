@@ -1,5 +1,7 @@
 import { Injectable, PLATFORM_ID, Inject, NgZone } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { Router, NavigationEnd } from '@angular/router';
+import { filter } from 'rxjs/operators';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
@@ -14,14 +16,36 @@ export class GsapService {
 
   constructor(
     @Inject(PLATFORM_ID) private platformId: Object,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private router: Router
   ) {
     if (isPlatformBrowser(this.platformId)) {
       this.ngZone.runOutsideAngular(() => {
         this.gsapInstance.registerPlugin(this.scrollTriggerInstance);
         this.initLenis();
+        this.setupRouteListener();
       });
     }
+  }
+
+  /**
+   * Listens to Angular routing events, scrolls to top, resizes Lenis, and refreshes ScrollTrigger.
+   */
+  private setupRouteListener() {
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd)
+    ).subscribe(() => {
+      // Instantly reset scroll to top on route change
+      this.lenis?.scrollTo(0, { immediate: true });
+      
+      // Wait a tick for rendering to complete, then resize and refresh
+      setTimeout(() => {
+        if (this.lenis) {
+          this.lenis.resize();
+        }
+        this.scrollTriggerInstance.refresh();
+      }, 100);
+    });
   }
 
   /**
@@ -51,6 +75,9 @@ export class GsapService {
       }
     });
 
+    // Disable lag smoothing to prevent ScrollTrigger/Lenis sync issues
+    this.gsapInstance.ticker.lagSmoothing(0);
+
     // Update ScrollTrigger on scroll
     this.lenis.on('scroll', () => {
       this.scrollTriggerInstance.update();
@@ -70,9 +97,9 @@ export class GsapService {
   }
 
   /**
-   * Smoothly scrolls to a specific DOM element or selector.
+   * Smoothly scrolls to a specific DOM element, selector, or numeric position.
    */
-  scrollTo(target: string | HTMLElement, offset: number = 0) {
+  scrollTo(target: number | string | HTMLElement, offset: number = 0) {
     if (!isPlatformBrowser(this.platformId)) return;
     this.lenis?.scrollTo(target, {
       offset: offset,
@@ -82,10 +109,11 @@ export class GsapService {
   }
 
   /**
-   * Refreshes ScrollTrigger positions (call after dynamic DOM updates).
+   * Refreshes ScrollTrigger positions and resizes Lenis (call after dynamic DOM updates).
    */
   refresh() {
     if (!isPlatformBrowser(this.platformId)) return;
+    this.lenis?.resize();
     this.scrollTriggerInstance.refresh();
   }
 
