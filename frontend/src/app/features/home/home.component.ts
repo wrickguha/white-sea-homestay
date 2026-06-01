@@ -47,6 +47,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   ];
 
   selectedRoomIndex = 1; // 0: Pine View, 1: Misty Attic, 2: Forest Cottage
+  activeImageIndex = 0;
   projectedHotspots: any[] = [];
   activeHotspotObj: any = null;
 
@@ -395,6 +396,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   selectRoomExplore(index: number) {
     this.selectedRoomIndex = index;
+    this.activeImageIndex = 0;
     this.activeHotspotObj = null;
 
     // Lock scrolling for focused exploration
@@ -553,6 +555,18 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       duration: 1.2,
       ease: 'power2.out'
     });
+  }
+
+  prevRoomImage(event: Event) {
+    event.stopPropagation();
+    const images = this.rooms[this.selectedRoomIndex].images;
+    this.activeImageIndex = (this.activeImageIndex - 1 + images.length) % images.length;
+  }
+
+  nextRoomImage(event: Event) {
+    event.stopPropagation();
+    const images = this.rooms[this.selectedRoomIndex].images;
+    this.activeImageIndex = (this.activeImageIndex + 1) % images.length;
   }
 
   scrollToScene(progress: number) {
